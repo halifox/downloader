@@ -39,6 +39,7 @@ export default function TwitterDownloader() {
   const [selected, setSelected] = useState(new Set<string>());
   const [expandedPosts, setExpandedPosts] = useState(new Set<string>());
   const active = useRef<Target | null>(null);
+  const timelineUsesSession = useRef(false);
   const pendingLogin = useRef<{query: Target; cursor: string} | null>(null);
   const seen = useRef(new Set<string>());
   const target = parseTarget(value);
@@ -82,7 +83,7 @@ export default function TwitterDownloader() {
     if (retry && saved.authToken && saved.csrf) void load(retry.query, retry.cursor, saved);
   }
 
-  async function load(query: Target, cursor = '', credentials = query.kind === 'user' ? session : undefined) {
+  async function load(query: Target, cursor = '', credentials?: Session) {
     setLoading(true);
     try {
       const request = async (login?: Session) => {
@@ -95,12 +96,14 @@ export default function TwitterDownloader() {
       };
       let {response, data} = await request(credentials);
       if ((data.code === 'login_required' || data.code === 'guest_unavailable') && !credentials && session.authToken && session.csrf) {
-        ({response, data} = await request(session));
+        credentials = session;
+        ({response, data} = await request(credentials));
       }
       if (data.code === 'login_required' || data.code === 'guest_unavailable' || data.code === 'session_rejected') {
         pendingLogin.current = {query, cursor};
         openCookies();
       }
+      if (data.code === 'timeline_unavailable') throw new Error(t('X 未返回可读取的用户时间线，请稍后重试。', 'X did not return a readable timeline. Try again later.'));
       if (!response.ok) throw new Error(data.error || t("读取失败。", "Could not load results."));
       const result = query.kind === 'post'
         ? (() => {
@@ -109,6 +112,7 @@ export default function TwitterDownloader() {
           return {posts: [post], next: ''};
         })()
         : parseTimeline(data, cursor, query.username);
+      if (!result) throw new Error(t('X 未返回可读取的用户时间线，请稍后重试。', 'X did not return a readable timeline. Try again later.'));
       if (!cursor) {
         active.current = query;
         seen.current.clear();
@@ -117,6 +121,7 @@ export default function TwitterDownloader() {
       }
       setPosts(previous => [...new Map([...(cursor ? previous : []), ...result.posts].map(post => [post.id, post])).values()]);
       if (cursor) seen.current.add(cursor);
+      if (query.kind === 'user') timelineUsesSession.current = Boolean(credentials);
       const nextCursor = result.next;
       setNext(seen.current.has(nextCursor) ? '' : nextCursor);
       setDone(true);
@@ -142,11 +147,6 @@ export default function TwitterDownloader() {
     event.preventDefault();
     if (loading) return;
     if (!target) { toast.error(t("请输入 X 帖子链接、用户主页链接或用户名。", "Enter an X post URL, profile URL, or username.")); return; }
-    if (target.kind !== 'post' && (!session.authToken || !session.csrf)) {
-      pendingLogin.current = {query: target, cursor: ''};
-      openCookies();
-      return;
-    }
     void load(target);
   }
 
@@ -264,7 +264,7 @@ export default function TwitterDownloader() {
         </ul>
       </CardContent>
       <CardFooter className="min-h-16">
-        {next ? <Button variant="outline" className="w-28" disabled={loading} onClick={() => { if (active.current) void load(active.current, next); }}>{loading ? t("正在读取…", "Loading…") : t("加载更多", "Load more")}</Button>
+        {next ? <Button variant="outline" className="w-28" disabled={loading} onClick={() => { if (active.current) void load(active.current, next, timelineUsesSession.current && session.authToken && session.csrf ? session : undefined); }}>{loading ? t("正在读取…", "Loading…") : t("加载更多", "Load more")}</Button>
           : <p className="text-sm text-muted-foreground">{t("帖子已经全部加载完毕", "All posts have been loaded.")}</p>}
       </CardFooter>
     </Card>}

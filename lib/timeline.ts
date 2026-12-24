@@ -127,11 +127,21 @@ export function parsePost(result: any): Post | undefined {
   };
 }
 
-export function parseTimeline(payload: unknown, current: string, username: string) {
+export function readTimeline(payload: unknown) {
   const data = (payload as {data?: Record<string, any>})?.data;
   const user = data?.user_result_by_screen_name?.result ?? data?.user?.result;
-  const instructions = user?.profile_with_replies_timeline_v2?.timeline?.instructions ?? user?.timeline_v2?.timeline?.instructions;
-  if (!Array.isArray(instructions)) throw new Error('unsupported');
+  const instructions = [
+    user?.profile_with_replies_timeline_v2?.timeline?.instructions,
+    user?.timeline_v2?.timeline?.instructions,
+    user?.timeline?.timeline?.instructions,
+    user?.timeline?.instructions,
+  ].find(Array.isArray);
+  return {user, instructions};
+}
+
+export function parseTimeline(payload: unknown, current: string, username: string) {
+  const {user, instructions} = readTimeline(payload);
+  if (!instructions) return null;
   const posts = new Map<string, Post>();
   let cursor = '';
   let terminated = false;

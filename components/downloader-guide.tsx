@@ -9,7 +9,7 @@ const questions = [
   ['How do I download a Twitter video on iPhone or Android?', 'In the X app, tap Share and copy the post link. Paste it into the downloader in your browser and select a quality from the results.'],
   ['Does Twitter Downloader have any limits?', 'X may temporarily rate-limit requests. If that happens, wait and try again.'],
   ['How do I save a Twitter video as MP4?', 'Search for a public post containing a video or animated GIF and choose an MP4 version provided by X. Live streams are currently unsupported.'],
-  ['Do I need to sign up?', 'You can paste a public post link directly. Enter your X session information in Cookie settings when searching by username or when X requires you to sign in.'],
+  ['Do I need to sign up?', 'Public post and profile lookups try guest access first. Enter your X session information in Cookie settings if the downloader asks you to sign in.'],
 ];
 
 const chineseQuestions = [
@@ -17,7 +17,7 @@ const chineseQuestions = [
   ['如何在 iPhone 或安卓手机上下载推特视频？', '在 X 应用中点击「分享」，复制帖子链接。用浏览器打开下载器，粘贴链接后，从结果中选择清晰度。'],
   ['推特视频下载器有使用限制吗？', 'X 可能会暂时限制请求频率。遇到限流时，请稍后重试。'],
   ['如何将推特视频保存为 MP4？', '查询包含视频或 GIF 动图的公开帖子，选择 X 提供的 MP4 版本下载。目前暂不支持直播下载。'],
-  ['需要注册吗？', '查询单条公开帖子可以直接粘贴链接。按用户名查询或 X 要求登录时，请在「Cookie 设置」中填写 X 会话信息。'],
+  ['需要注册吗？', '查询公开帖子或账号时会先尝试访客访问。如果页面提示登录，请在「Cookie 设置」中填写 X 会话信息。'],
 ];
 
 export function DownloaderGuide({english}: {english: boolean}) {
