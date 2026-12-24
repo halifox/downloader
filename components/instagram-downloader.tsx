@@ -3,7 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {EyeIcon, EyeOffIcon} from 'lucide-react';
 import {toast} from 'sonner';
-import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
+import {DownloaderShell} from '@/components/downloader-shell';
 import {DownloaderLayout, DownloaderQuery, PostResultsHeader} from '@/components/downloader-pane';
 import {InstagramGuide} from '@/components/instagram-guide';
 import {PostListItem} from '@/components/post-list-item';
@@ -15,12 +15,13 @@ import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from '@/
 import {instagramTarget, validInstagramSession} from '@/lib/instagram-target';
 import {parseInstagramPage, parseInstagramPost} from '@/lib/instagram-post';
 import type {Post} from '@/lib/timeline';
+import type {Language} from '@/lib/site-pages';
 
 const cookieKey = 'instagram_downloader:sessionid';
 
-export default function InstagramDownloader() {
-  const language = useDownloaderLanguage();
-  const {english, t} = language;
+export function InstagramDownloader({language}: {language: Language}) {
+  const english = language === 'en';
+  const t = (chinese: string, translation: string) => english ? translation : chinese;
   const [value, setValue] = useState('');
   const [sessionId, setSessionId] = useState('');
   const [cookieOpen, setCookieOpen] = useState(false);

@@ -1,6 +1,7 @@
 'use client';
 
 import {FaqItem} from '@/components/downloader-guide';
+import {DownloadSteps} from '@/components/download-steps';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 
 export function InstagramGuide({english}: {english: boolean}) {
@@ -42,25 +43,16 @@ export function InstagramGuide({english}: {english: boolean}) {
 
   return <aside className="flex min-w-0 flex-col gap-4" lang={english ? 'en' : 'zh-CN'}>
     <Card size="sm">
-      <CardHeader><CardTitle>{t('Instagram 视频下载器是什么？', 'What is an Instagram Video Downloader?')}</CardTitle></CardHeader>
+      <CardHeader><CardTitle><h2>{t('Instagram 视频下载器是什么？', 'What is an Instagram Video Downloader?')}</h2></CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-2">
         <p>{t('在手机或电脑浏览器中查询 Instagram Reel 或帖子，预览视频并保存为 MP4。含多个视频的轮播帖也可以逐条保存。', 'Look up an Instagram Reel or post in your phone or desktop browser, preview its videos, and save them as MP4 files. You can save individual videos from a carousel.')}</p>
         <p>{t('链接格式示例', 'Example link format')}</p>
-        <code className="break-all">https://www.instagram.com/reel/Chunk8-jurw/</code>
+        <code className="break-all">https://www.instagram.com/reel/EXAMPLE123/</code>
       </CardContent>
     </Card>
+    <DownloadSteps page="instagram" language={english ? 'en' : 'zh-CN'} />
     <Card size="sm">
-      <CardHeader><CardTitle>{t('如何下载 Instagram 视频？', 'How do I download Instagram videos?')}</CardTitle></CardHeader>
-      <CardContent>
-        <ol className="flex list-decimal flex-col gap-2 pl-5">
-          <li><strong>{t('复制链接。', 'Copy the link.')}</strong> {t('打开帖子或 Reel，点击「分享」并复制链接，也可以从浏览器地址栏复制。', 'Open the post or Reel and copy its link from the Share menu or your browser address bar.')}</li>
-          <li><strong>{t('粘贴并查询。', 'Paste the link and search.')}</strong> {t('先在「Cookie 设置」中填写 sessionid，再把链接粘贴到输入框，点击「查询视频」。', 'Enter your sessionid in Cookie settings, then paste the link and click Find videos.')}</li>
-          <li><strong>{t('保存视频。', 'Save the video.')}</strong> {t('打开结果上的「下载」菜单，选择要保存的视频和可用清晰度。', 'Open the Download menu on the result and choose a video and one of its available resolutions.')}</li>
-        </ol>
-      </CardContent>
-    </Card>
-    <Card size="sm">
-      <CardHeader><CardTitle>{t('Instagram 视频下载功能', 'Instagram video download features')}</CardTitle></CardHeader>
+      <CardHeader><CardTitle><h2>{t('Instagram 视频下载功能', 'Instagram video download features')}</h2></CardTitle></CardHeader>
       <CardContent>
         <dl className="flex flex-col gap-3">
           <div>
@@ -79,7 +71,7 @@ export function InstagramGuide({english}: {english: boolean}) {
       </CardContent>
     </Card>
     <Card size="sm">
-      <CardHeader><CardTitle>{t('使用特点', 'Using the downloader')}</CardTitle></CardHeader>
+      <CardHeader><CardTitle><h2>{t('使用特点', 'Using the downloader')}</h2></CardTitle></CardHeader>
       <CardContent>
         <ul className="flex list-disc flex-col gap-2 pl-5">
           <li>{t('在手机、平板或电脑的浏览器中使用，无需安装扩展。', 'Works in a browser on a phone, tablet, or computer with no extension required.')}</li>
@@ -89,7 +81,7 @@ export function InstagramGuide({english}: {english: boolean}) {
       </CardContent>
     </Card>
     <Card size="sm">
-      <CardHeader><CardTitle>{t('常见问题', 'Frequently Asked Questions')}</CardTitle></CardHeader>
+      <CardHeader><CardTitle><h2>{t('常见问题', 'Frequently Asked Questions')}</h2></CardTitle></CardHeader>
       <CardContent className="divide-y divide-border">
         {questions.map(([question, answer]) => <FaqItem key={question} title={question}>
           <p className="text-muted-foreground">{answer}</p>

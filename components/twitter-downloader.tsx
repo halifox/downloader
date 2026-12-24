@@ -10,19 +10,20 @@ import {toast} from 'sonner';
 import {PostListItem} from '@/components/post-list-item';
 import {DownloaderLayout, DownloaderQuery, PostResultsHeader} from '@/components/downloader-pane';
 import {DownloaderGuide} from '@/components/downloader-guide';
-import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
+import {DownloaderShell} from '@/components/downloader-shell';
 import {EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import {parsePost, parseTimeline, type Post} from '@/lib/timeline';
 import {parseTarget, type Target} from '@/lib/x-target';
+import type {Language} from '@/lib/site-pages';
 
 type Session = {authToken: string; csrf: string};
 const emptySession = {authToken: '', csrf: ''};
 const storagePrefix = 'x_downloader:session:';
 const cookieStorageKey = 'x_downloader:cookies';
 
-export default function TwitterDownloader() {
-  const language = useDownloaderLanguage();
-  const {english, t} = language;
+export function TwitterDownloader({language}: {language: Language}) {
+  const english = language === 'en';
+  const t = (chinese: string, translation: string) => english ? translation : chinese;
   const [value, setValue] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
   const [session, setSession] = useState<Session>(emptySession);

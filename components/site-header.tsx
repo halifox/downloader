@@ -2,17 +2,15 @@
 
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { Languages, SunMoon } from 'lucide-react';
+import { CheckIcon, Languages, SunMoon } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
+import {languages, pagePath, repositoryUrl, sitePages, type Language, type SitePage} from '@/lib/site-pages';
 
-export function SiteHeader({title, english, onLanguageChange}: {
-  title: string;
-  english: boolean;
-  onLanguageChange: (english: boolean) => void;
-}) {
+export function SiteHeader({page, language}: {page: SitePage; language: Language}) {
   const {theme, setTheme} = useTheme();
+  const english = language === 'en';
   const languageLabel = english ? 'Language' : '语言';
   const themeLabel = english ? 'Theme' : '主题';
   return (
@@ -23,15 +21,17 @@ export function SiteHeader({title, english, onLanguageChange}: {
           orientation="vertical"
           className="mx-2 h-4 data-vertical:self-auto"
         />
-        <h1 className="min-w-0 text-sm leading-tight font-medium sm:text-base" lang="en">{title}</h1>
+        <h1 className="min-w-0 text-sm leading-tight font-medium sm:text-base">{sitePages[page][language].heading}</h1>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={languageLabel} title={languageLabel} />}><Languages /></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup value={english ? 'en' : 'zh-CN'} onValueChange={value => onLanguageChange(value === 'en')}>
-                <DropdownMenuRadioItem value="zh-CN" lang="zh-CN">简体中文</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="en" lang="en">English</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
+              {languages.map(locale => <DropdownMenuItem key={locale} nativeButton={false} render={
+                <a href={pagePath(page, locale)} hrefLang={locale} lang={locale} aria-current={locale === language ? 'page' : undefined} />
+              }>
+                {locale === 'en' ? 'English' : '简体中文'}
+                {locale === language && <CheckIcon className="ml-auto" aria-hidden="true" />}
+              </DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu>
           <DropdownMenu>
@@ -46,7 +46,7 @@ export function SiteHeader({title, english, onLanguageChange}: {
           </DropdownMenu>
           <a
             className={buttonVariants({variant: 'ghost', size: 'icon-sm'})}
-            href="https://github.com/"
+            href={repositoryUrl}
             aria-label="GitHub"
             title="GitHub"
             target="_blank"

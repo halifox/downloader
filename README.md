@@ -17,7 +17,7 @@
 ---
 
 > [!IMPORTANT]
-> 本项目是供个人使用的非官方工具。请仅在本地或自己控制的私有环境中使用，并仅下载你有权保存的内容。
+> 本项目是供个人使用的非官方工具。请仅下载你有权保存的内容。需要填写登录会话时，请使用本地实例或自己控制的部署环境。
 
 ## 平台支持
 
@@ -79,6 +79,12 @@ pnpm run start
 
 仓库提供 `pnpm run deploy` 脚本，用于将项目部署到自己控制的 Cloudflare Workers 环境。Worker 配置见 [cloudflare.config.ts](cloudflare.config.ts)。
 
+### 公开部署与搜索收录
+
+公开部署时，在构建或部署命令的环境中设置 `NEXT_PUBLIC_SITE_URL` 为站点的正式 HTTPS 根地址，例如 `https://downloader.example.com`。修改该值后需要重新构建。配置后，首页和两个下载器会输出 canonical、语言版本、分享卡片和结构化数据，`/robots.txt` 会声明 `/sitemap.xml`。私有实例可保留默认的 `noindex`。
+
+英文是默认语言，使用 `/`、`/twitter`、`/instagram`。简体中文使用 `/zh`、`/zh/twitter`、`/zh/instagram`。上线后可在 Google Search Console 提交正式域名下的 `/sitemap.xml`。
+
 ### X（Twitter）服务端配置
 
 当 X 网页端的操作 ID 变更时，可在服务端覆盖内置值。
@@ -99,7 +105,7 @@ pnpm run start
 
 ### X（Twitter）会话
 
-- 浏览器将会话值和语言偏好保存在当前站点的 `localStorage`。清空 **Cookie 设置** 中的两个输入框并保存，即可移除已保存的会话值。
+- 浏览器将会话值保存在当前站点的 `localStorage`。清空 **Cookie 设置** 中的两个输入框并保存，即可移除已保存的会话值。页面语言由 URL 决定。
 - 查询时，浏览器通过同源 POST 请求将会话值发送给 Worker。Worker 将会话值转发到固定的 `x.com` 上游，并禁止自动跟随重定向。
 - 请关闭部署环境中对查询请求体的采集，并避免收集他人的 X 登录凭据。提交问题时，请先移除截图和日志中的会话值。
 
