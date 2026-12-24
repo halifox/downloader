@@ -4,7 +4,7 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
-import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from '@/components/ui/card';
+import {Card, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -24,11 +24,11 @@ const emptySession = {authToken: '', csrf: ''};
 const storagePrefix = 'x_downloader:session:';
 const cookieStorageKey = 'x_downloader:cookies';
 
-function PostListItem({post, checked, onCheckedChange, english, t, download, busy, preparing}: {
+function PostListItem({post, checked, onCheckedChange, english, t, download, busy, preparing, expanded, onExpandedChange}: {
   post: Post; checked: boolean; onCheckedChange: (checked: boolean) => void; english: boolean; t: Translate;
   download: (url: string, name: string, source: string) => void; busy: boolean; preparing: boolean;
+  expanded: boolean; onExpandedChange: (open: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   return <li className="flex items-start gap-3 py-3">
     <Checkbox className="mt-2" checked={checked} disabled={!post.videos.some(video => video.url)}
       aria-label={t('选择帖子 ', 'Select post ') + post.id} onCheckedChange={onCheckedChange} />
@@ -36,7 +36,7 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
       {post.avatar && <AvatarImage src={post.avatar} alt="" />}
       <AvatarFallback>{(post.displayName || post.author || 'X').slice(0, 1).toUpperCase()}</AvatarFallback>
     </Avatar>
-    <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0 flex-1">
+    <Collapsible open={expanded} onOpenChange={onExpandedChange} className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="font-medium">{post.displayName || post.author || t('帖子', 'Post')}</span>
@@ -83,29 +83,6 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
   </li>;
 }
 
-function PostVideos({post, download, busy, activeFile, t}: {post: Post; download?: (url: string, name: string) => void; busy?: boolean; activeFile?: string; t: Translate}) {
-  if (!post.videos.length) return <p className="text-sm text-muted-foreground">{t("这条帖子没有视频。", "This post has no videos.")}</p>;
-  return <div className="flex flex-col gap-5">
-    {post.videos.map((video, index) => <section key={index} className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">{t("视频", "Video")} {index + 1}</h3>
-      {video.url && <div className="relative aspect-video max-h-80 w-full overflow-hidden rounded-lg bg-muted">
-        <video controls playsInline preload="none" src={playbackUrl(video.url)} poster={video.poster || undefined}
-          className="absolute inset-0 size-full object-contain" />
-      </div>}
-      {download && (video.variants.length ? <div className="flex flex-wrap gap-2">
-        {video.variants.map((variant, qualityIndex) => {
-          const name = 'x-' + post.id + '-' + (index + 1) + '-' + (qualityIndex + 1) + '.mp4';
-          return <Button key={variant.url} size="sm" variant="outline" className="w-36" disabled={busy}
-            aria-busy={activeFile === name} onClick={() => download(variant.url, name)}>
-            {activeFile === name ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中…', 'Preparing…')}</>
-              : <span className="truncate">{t('下载', 'Download')} {variant.quality}</span>}
-          </Button>;
-        })}
-      </div> : <p className="text-sm text-muted-foreground">{t("X 未提供可下载的 MP4。", "No downloadable MP4 available.")}</p>)}
-    </section>)}
-  </div>;
-}
-
 type Translate = (chinese: string, english: string) => string;
 
 export default function Home() {
@@ -131,7 +108,6 @@ export default function Home() {
   const [cookieOpen, setCookieOpen] = useState(false);
   const [visibleCookies, setVisibleCookies] = useState({authToken: false, csrf: false});
   const [draft, setDraft] = useState<Session>(emptySession);
-  const [mode, setMode] = useState<Target['kind']>();
   const [posts, setPosts] = useState<Post[]>([]);
   const [next, setNext] = useState('');
   const [error, setError] = useState('');
@@ -142,6 +118,7 @@ export default function Home() {
   const downloading = useRef(false);
   const busy = Boolean(progress);
   const [selected, setSelected] = useState(new Set<string>());
+  const [expandedPosts, setExpandedPosts] = useState(new Set<string>());
   const active = useRef<Target | null>(null);
   const seen = useRef(new Set<string>());
   const target = parseTarget(value);
@@ -203,8 +180,8 @@ export default function Home() {
       if (!cursor) {
         active.current = query;
         seen.current.clear();
-        setMode(query.kind);
         setSelected(new Set());
+        setExpandedPosts(new Set(query.kind === 'post' ? result.posts.map(post => post.id) : []));
       }
       setPosts(previous => [...new Map([...(cursor ? previous : []), ...result.posts].map(post => [post.id, post])).values()]);
       if (cursor) seen.current.add(cursor);
@@ -270,6 +247,7 @@ export default function Home() {
   }
 
   const available = posts.filter(post => post.videos.some(video => video.url));
+  const allExpanded = posts.length > 0 && posts.every(post => expandedPosts.has(post.id));
   const download = (url: string, name: string, source = name) => void downloadFiles([{url, name}], source);
 
   return <SidebarProvider style={{'--sidebar-width': 'calc(var(--spacing) * 72)', '--header-height': 'calc(var(--spacing) * 12)'} as React.CSSProperties}>
@@ -312,12 +290,6 @@ export default function Home() {
       {downloadMessage && <Alert variant="destructive"><AlertDescription>{downloadMessage}</AlertDescription></Alert>}
     </div>}
     {done && <Card>
-    {mode === 'post' && posts.map(post => <section key={post.id} className="flex flex-col gap-4 not-first:border-t not-first:border-border not-first:pt-4">
-      <CardHeader><CardTitle>{post.author ? '@' + post.author : t("帖子视频", "Post videos")}</CardTitle>{post.text && <CardDescription className="whitespace-pre-wrap break-words">{post.text}</CardDescription>}</CardHeader>
-      <CardContent><PostVideos post={post} download={download} busy={busy} activeFile={progress?.source} t={t} /></CardContent>
-    </section>)}
-
-    {mode === 'user' && <>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -327,17 +299,34 @@ export default function Home() {
               onCheckedChange={checked => setSelected(new Set(checked ? available.map(post => post.id) : []))} />
             <CardTitle>{t('帖子', 'Posts')}</CardTitle>
           </div>
-          <Button type="button" size="sm" className="w-44" disabled={busy || selected.size === 0} aria-busy={progress?.source === 'batch'}
+          <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={!posts.length || allExpanded}
+            onClick={() => setExpandedPosts(new Set(posts.map(post => post.id)))}>
+            {t('全部展开', 'Expand all')}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={expandedPosts.size === 0}
+            onClick={() => setExpandedPosts(new Set())}>
+            {t('全部折叠', 'Collapse all')}
+          </Button>
+          <Button type="button" size="sm" disabled={busy || selected.size === 0} aria-busy={progress?.source === 'batch'}
             onClick={() => downloadPosts(available.filter(post => selected.has(post.id)))}>
             {progress?.source === 'batch' ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中', 'Preparing')} {progress.current} / {progress.total}</> : selected.size > 0
               ? t(`批量下载（${selected.size} 条）`, `Download selected (${selected.size})`)
               : t('批量下载', 'Batch download')}
           </Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
         <ul className="divide-y divide-border">
           {posts.map(post => <PostListItem key={post.id} post={post} checked={selected.has(post.id)} english={english} t={t}
+            expanded={expandedPosts.has(post.id)}
+            onExpandedChange={open => setExpandedPosts(previous => {
+              const updated = new Set(previous);
+              if (open) updated.add(post.id);
+              else updated.delete(post.id);
+              return updated;
+            })}
             download={download} busy={busy} preparing={progress?.source === post.id}
             onCheckedChange={checked => setSelected(previous => {
               const updated = new Set(previous);
@@ -352,7 +341,6 @@ export default function Home() {
         {next ? <Button variant="outline" className="w-28" disabled={loading} onClick={() => { if (active.current) void load(active.current, next); }}>{loading ? t("正在读取…", "Loading…") : t("加载更多", "Load more")}</Button>
           : <p className="text-sm text-muted-foreground">{t("已到达 X 当前接口可返回的末尾。", "No more posts returned by X.")}</p>}
       </CardFooter>
-    </>}
     </Card>}
     </div>
     <DownloaderGuide english={english} />
