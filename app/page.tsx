@@ -8,6 +8,27 @@ import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
 import type {Post} from '@/lib/timeline';
 
+function CookieField({id, name, label, disabled}: {
+ id: string;
+ name: string;
+ label: string;
+ disabled: boolean;
+}) {
+ const [visible, setVisible] = useState(false);
+
+ return <Field>
+  <FieldLabel htmlFor={id}>{label}</FieldLabel>
+  <div className="flex items-center gap-2">
+   <Input id={id} name={name} type={visible ? 'text' : 'password'} autoComplete="off"
+    autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={disabled} />
+   <Button type="button" variant="outline" aria-controls={id}
+    aria-label={`${visible ? '隐藏' : '显示'} ${label}`} onClick={() => setVisible(value => !value)}>
+    {visible ? '隐藏' : '显示'}
+   </Button>
+  </div>
+ </Field>;
+}
+
 export default function Home(){
  const [posts,setPosts]=useState<Post[]>([]),[next,setNext]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false),[done,setDone]=useState(false);
  const session=useRef<{username:string;authToken:string;csrf:string}|null>(null);
@@ -39,8 +60,8 @@ export default function Home(){
    <form id="lookup" autoComplete="off" onSubmit={submit}><FieldGroup>
     <Field><FieldLabel htmlFor="username">目标用户名</FieldLabel><Input id="username" name="username" placeholder="@username" maxLength={16} required disabled={loading}/></Field>
     <div className="grid gap-4 sm:grid-cols-2">
-     <Field><FieldLabel htmlFor="auth">auth_token</FieldLabel><Input id="auth" name="authToken" type="password" autoComplete="off" maxLength={512} required disabled={loading}/></Field>
-     <Field><FieldLabel htmlFor="csrf">ct0</FieldLabel><Input id="csrf" name="csrf" type="password" autoComplete="off" maxLength={512} required disabled={loading}/></Field>
+     <CookieField id="auth" name="authToken" label="auth_token" disabled={loading} />
+     <CookieField id="csrf" name="csrf" label="ct0" disabled={loading} />
     </div>
    </FieldGroup></form>
   </CardContent><CardFooter><Button type="submit" form="lookup" disabled={loading}>{loading?'正在读取…':'查看帖子'}</Button></CardFooter></Card>
