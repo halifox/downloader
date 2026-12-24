@@ -1,5 +1,5 @@
 import type {Post, VideoVariant} from './timeline.ts';
-import {isInstagramMedia} from './instagram-target.ts';
+import {instagramMediaId, isInstagramMedia} from './instagram-target.ts';
 
 type Json = Record<string, unknown>;
 const record = (value: unknown): Json => value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
@@ -30,17 +30,21 @@ function video(media: Json): Post['videos'][number][] {
   return sorted.length ? [{url: sorted[0].url, poster, variants: sorted}] : [];
 }
 
-export function parseInstagramPost(html: string, id: string): Post | undefined {
-  for (const script of html.matchAll(/<script\b[^>]*\stype=["']application\/json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)) {
-    let data: unknown;
-    try { data = JSON.parse(script[1]); } catch { continue; }
-    const pending = [data];
+export function parseInstagramPost(data: unknown, id: string): Post | undefined {
+  return toPost(record(list(record(data).items)[0]), id);
+}
+
+export function parseInstagramPage(html: string, id: string): Post | undefined {
+  for (const script of html.matchAll(/<script\b[^>]*\sdata-sjs\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+    let root: unknown;
+    try { root = JSON.parse(script[1]); } catch { continue; }
+    const pending = [root];
     while (pending.length) {
       const node = pending.pop();
-      const entry = record(node);
-      const products = entry.if_not_gated_logged_out;
-      if (products) {
-        const post = toPost(record(Array.isArray(products) ? products[0] : products), id);
+      const media = record(record(node).xig_polaris_media);
+      const product = media.if_not_gated_logged_out;
+      if (product) {
+        const post = toPost(record(Array.isArray(product) ? product[0] : product), id);
         if (post) return post;
       }
       if (node && typeof node === 'object') {
@@ -51,7 +55,7 @@ export function parseInstagramPost(html: string, id: string): Post | undefined {
 }
 
 function toPost(media: Json, id: string): Post | undefined {
-  if (media.code !== id && media.shortcode !== id) return;
+  if (media.code !== id && media.shortcode !== id && text(media.pk) !== instagramMediaId(id)) return;
   const children = list(media.carousel_media).map(record);
   const videos = (children.length ? children : [media]).flatMap(video);
   const user = record(media.user);

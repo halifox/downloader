@@ -24,7 +24,7 @@
 | 平台 | 支持状态 |
 | --- | --- |
 | X（Twitter） | 已支持公开帖子和用户时间线查询，以及图片、视频和 GIF 动图下载 |
-| Instagram | 计划支持 |
+| Instagram | 填写 Instagram `sessionid` 后查询 Reel 或视频帖子，支持轮播视频下载 |
 | TikTok | 计划支持 |
 
 ## 功能概览
