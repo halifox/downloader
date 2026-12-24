@@ -38,11 +38,13 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
       <AvatarFallback>{(post.displayName || post.author || 'X').slice(0, 1).toUpperCase()}</AvatarFallback>
     </Avatar>
     <Collapsible open={expanded} onOpenChange={onExpandedChange} className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span className="font-medium">{post.displayName || post.author || t('帖子', 'Post')}</span>
-        {post.author && <span className="text-muted-foreground">@{post.author}</span>}
-        {post.date && <time dateTime={new Date(post.date).toISOString()} className="text-muted-foreground">{new Date(post.date).toLocaleString(english ? 'en' : 'zh-CN')}</time>}
+      <div className="flex items-start gap-2 sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1 sm:flex sm:flex-initial sm:flex-wrap sm:items-baseline sm:gap-x-2">
+          <div className="flex h-7 min-w-0 items-center gap-x-2 sm:contents">
+            <span className="min-w-0 shrink-0 max-w-full truncate font-medium sm:shrink sm:whitespace-normal sm:wrap-anywhere">{post.displayName || post.author || t('帖子', 'Post')}</span>
+            {post.author && <span className="min-w-0 truncate text-muted-foreground sm:whitespace-normal sm:wrap-anywhere">@{post.author}</span>}
+          </div>
+          {post.date && <time dateTime={new Date(post.date).toISOString()} className="block text-muted-foreground">{new Date(post.date).toLocaleString(english ? 'en' : 'zh-CN')}</time>}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
         <DropdownMenu>
