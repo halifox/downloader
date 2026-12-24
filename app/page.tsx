@@ -1,5 +1,5 @@
 'use client';
-import {useState,useRef,type FormEvent} from 'react';
+import {useEffect,useState,useRef,type FormEvent} from 'react';
 import {Button} from '@/components/ui/button';
 import {Card,CardHeader,CardTitle,CardDescription,CardContent,CardFooter} from '@/components/ui/card';
 import {Field,FieldGroup,FieldLabel} from '@/components/ui/field';
@@ -15,11 +15,32 @@ function CookieField({id, name, label, disabled}: {
  disabled: boolean;
 }) {
  const [visible, setVisible] = useState(false);
+ const [value, setValue] = useState('');
+ const storageKey = 'x_downloader:session:' + name;
+
+ useEffect(() => {
+  try {
+   setValue(sessionStorage.getItem(storageKey) ?? '');
+  } catch {
+   // The form still works when browser storage is blocked.
+  }
+ }, [storageKey]);
+
+ function remember(value: string) {
+  setValue(value);
+  try {
+   if (value) sessionStorage.setItem(storageKey, value);
+   else sessionStorage.removeItem(storageKey);
+  } catch {
+   // Keep the entered value usable even if it cannot be saved.
+  }
+ }
 
  return <Field>
   <FieldLabel htmlFor={id}>{label}</FieldLabel>
   <div className="flex items-center gap-2">
-   <Input id={id} name={name} type={visible ? 'text' : 'password'} autoComplete="off"
+   <Input id={id} name={name} value={value} type={visible ? 'text' : 'password'} autoComplete="off"
+    onChange={event => remember(event.currentTarget.value)}
     autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={disabled} />
    <Button type="button" variant="outline" aria-controls={id}
     aria-label={`${visible ? '隐藏' : '显示'} ${label}`} onClick={() => setVisible(value => !value)}>
@@ -54,7 +75,7 @@ export default function Home(){
  }
  return <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-5 py-10">
   <header className="flex flex-col gap-3"><div><Badge variant="outline">X 时间线浏览器</Badge></div><h1 className="text-4xl font-semibold tracking-tight">x_downloader</h1><p className="text-muted-foreground">按用户名逐页查看帖子和附带视频。</p></header>
-  <Card><CardHeader><CardTitle>读取用户时间线</CardTitle><CardDescription>仅在自己的本地或私有部署使用。刷新页面后需重新填写会话值。</CardDescription></CardHeader>
+  <Card><CardHeader><CardTitle>读取用户时间线</CardTitle><CardDescription>仅在自己的本地或私有部署使用。会话值保存在当前标签页，刷新后自动恢复。清空输入框可移除保存的值。</CardDescription></CardHeader>
   <CardContent className="flex flex-col gap-4">
    <details className="text-sm"><summary className="cursor-pointer font-medium">如何找到 X Cookie？</summary><ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-muted-foreground"><li>在桌面浏览器登录 x.com。</li><li>打开开发者工具 → Application（应用）→ Storage → Cookies → https://x.com。</li><li>分别复制 auth_token 和 ct0 的 Value，填到对应输入框。不要贴到聊天、截图或公开网页。</li></ol></details>
    <form id="lookup" autoComplete="off" onSubmit={submit}><FieldGroup>
