@@ -1,4 +1,5 @@
-export type Post = {id: string; text: string; date: string; author: string; videos: {url: string; poster: string}[]};
+export type VideoVariant = {url: string; bitrate: number; quality: string};
+export type Post = {id: string; text: string; date: string; author: string; displayName?: string; avatar?: string; videos: {url: string; poster: string; variants: VideoVariant[]}[]};
 export function cdn(value: unknown): string {
   if (typeof value !== 'string') return '';
   try { const url = new URL(value); return url.protocol === 'https:' && ['video.twimg.com','pbs.twimg.com'].includes(url.hostname) ? url.href : ''; } catch { return ''; }
@@ -14,7 +15,7 @@ function postDate(millis: unknown, legacyDate: unknown): string {
 }
 
 function postVideos(tweet: any): Post['videos'] {
-  const groups: { keys: Set<string>; url: string; poster: string; bitrate: number }[] = [];
+  const groups: {keys: Set<string>; poster: string; formats: Map<string, VideoVariant>}[] = [];
   for (const source of [tweet.media_entities2, tweet.legacy?.extended_entities?.media, tweet.legacy?.entities?.media]) {
     if (!Array.isArray(source)) continue;
     for (const media of source) {
@@ -28,8 +29,7 @@ function postVideos(tweet: any): Post['videos'] {
         keys.add(path.origin + path.pathname);
       }
 
-      let url = '';
-      let bitrate = -1;
+      const formats = new Map<string, VideoVariant>();
       for (const variants of [media.video_info?.variants, media.videoInfo?.variants]) {
         if (!Array.isArray(variants)) continue;
         for (const variant of variants) {
@@ -43,31 +43,54 @@ function postVideos(tweet: any): Post['videos'] {
           if (extension !== '.mp4' && (extension || !mime)) continue;
           const rate = Number(variant.bitrate);
           const candidateBitrate = Number.isFinite(rate) && rate > 0 ? rate : 0;
-          if (candidateBitrate > bitrate) {
-            url = candidate;
-            bitrate = candidateBitrate;
-          }
+          if (path.hostname !== 'video.twimg.com') continue;
+          const dimensions = /\/(\d+x\d+)\//.exec(path.pathname)?.[1];
+          const quality = dimensions?.replace('x', ' × ') ?? (candidateBitrate ? (candidateBitrate / 1000) + ' kbps' : 'MP4');
+          const key = path.origin + path.pathname;
+          if ((formats.get(key)?.bitrate ?? -1) < candidateBitrate) formats.set(key, {url: candidate, bitrate: candidateBitrate, quality});
         }
       }
 
       const matching = groups.filter(group => [...keys].some(key => group.keys.has(key)));
       const first = matching[0];
       if (!first) {
-        groups.push({keys, url, poster, bitrate});
+        groups.push({keys, poster, formats});
         continue;
       }
-      for (const group of [{keys, url, poster, bitrate}, ...matching.slice(1)]) {
+      for (const group of [{keys, poster, formats}, ...matching.slice(1)]) {
         for (const key of group.keys) first.keys.add(key);
         first.poster ||= group.poster;
-        if (group.bitrate > first.bitrate) {
-          first.url = group.url;
-          first.bitrate = group.bitrate;
+        for (const [key, variant] of group.formats) {
+          if ((first.formats.get(key)?.bitrate ?? -1) < variant.bitrate) first.formats.set(key, variant);
         }
       }
       for (const duplicate of matching.slice(1)) groups.splice(groups.indexOf(duplicate), 1);
     }
   }
-  return groups.map(({url, poster}) => ({url, poster}));
+  return groups.map(({formats, poster}) => {
+    const variants = [...formats.values()].sort((a, b) => b.bitrate - a.bitrate);
+    return {url: variants[0]?.url ?? '', poster, variants};
+  });
+}
+
+export function parsePost(result: any): Post | undefined {
+  const tweet = result?.tweet ?? result;
+  const id = tweet?.rest_id ?? tweet?.legacy?.id_str;
+  const legacy = tweet?.legacy;
+  const author = tweet?.core?.user_results?.result;
+  if (typeof id !== 'string' || !/^\d+$/.test(id) || !(legacy || tweet.details) || author?.privacy?.protected === true || author?.legacy?.protected === true) return;
+  const text = [tweet.note_tweet?.note_tweet_results?.result?.text, tweet.details?.full_text, legacy?.full_text]
+    .find(value => typeof value === 'string' && value.trim()) ?? '';
+  const date = postDate(tweet.details?.created_at_ms, legacy?.created_at);
+  const displayName = author?.core?.name ?? author?.legacy?.name;
+  const avatar = cdn(author?.avatar?.image_url ?? author?.legacy?.profile_image_url_https);
+  return {
+    id, text, date,
+    author: author?.core?.screen_name ?? author?.legacy?.screen_name ?? '',
+    ...(typeof displayName === 'string' && displayName ? {displayName} : {}),
+    ...(avatar ? {avatar} : {}),
+    videos: postVideos(tweet),
+  };
 }
 
 export function parseTimeline(payload: unknown, current: string) {
@@ -82,16 +105,8 @@ export function parseTimeline(payload: unknown, current: string) {
     if (!c) return;
     if (String(c.cursorType ?? c.cursor_type).toLowerCase() === 'bottom' && typeof c.value === 'string') cursor = c.value;
     const result = c.tweet_results?.result ?? c.tweet_result?.result;
-    const tweet = result?.tweet ?? result;
-    const id = tweet?.rest_id ?? tweet?.legacy?.id_str;
-    const legacy = tweet?.legacy;
-    const author = tweet?.core?.user_results?.result;
-    if (typeof id === 'string' && /^[0-9]+$/.test(id) && (legacy || tweet.details) && author?.privacy?.protected !== true && author?.legacy?.protected !== true) {
-      const text = [tweet.note_tweet?.note_tweet_results?.result?.text, tweet.details?.full_text, legacy?.full_text]
-        .find(value => typeof value === 'string' && value.trim()) ?? '';
-      const date = postDate(tweet.details?.created_at_ms, legacy?.created_at);
-      posts.set(id, {id, text, date, author: author?.core?.screen_name ?? author?.legacy?.screen_name ?? '', videos: postVideos(tweet)});
-    }
+    const post = parsePost(result);
+    if (post) posts.set(post.id, post);
     for (const child of [c.itemContent, c.item_content, c.content, c.item]) visit(child);
     for (const item of c.items ?? []) visit(item);
   }

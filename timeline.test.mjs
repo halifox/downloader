@@ -36,7 +36,7 @@ const modern = {
   media_entities2: [modernMedia],
 };
 assert.deepEqual(parsePost(modern), {
-  id: '2000', author: '', text: 'Details text', date: '2025-01-01T00:00:00.123Z', videos: [{url: mp4, poster}],
+  id: '2000', author: '', text: 'Details text', date: '2025-01-01T00:00:00.123Z', videos: [{url: mp4, poster, variants: [{url: mp4, bitrate: 100, quality: '0.1 kbps'}]}],
 });
 assert.equal(parsePost({...modern, note_tweet: {note_tweet_results: {result: {text: 'Full note text'}}}}).text, 'Full note text');
 assert.equal(parsePost({...modern, details: {...modern.details, created_at_ms: 1735689600123}}).date, '2025-01-01T00:00:00.123Z');
@@ -56,9 +56,9 @@ const merged = parsePost({...modern, legacy: {
   extended_entities: {media: [{id_str: '42', type: 'video'}]},
   entities: {media: [legacyMedia]},
 }});
-assert.deepEqual(merged.videos, [{url: 'https://video.twimg.com/better.mp4', poster}]);
+assert.deepEqual(merged.videos, [{url: 'https://video.twimg.com/better.mp4', poster, variants: [{url: 'https://video.twimg.com/better.mp4', bitrate: 200, quality: '0.2 kbps'}, {url: mp4, bitrate: 100, quality: '0.1 kbps'}]}]);
 assert.equal(parsePost({rest_id: '2002', legacy: {entities: {media: [legacyMedia]}}}).videos[0].url, 'https://video.twimg.com/better.mp4');
-assert.deepEqual(parsePost({...modern, media_entities2: [{...modernMedia, videoInfo: {variants: [modernMedia.videoInfo.variants[0]]}}]}).videos, [{url: '', poster}]);
+assert.deepEqual(parsePost({...modern, media_entities2: [{...modernMedia, videoInfo: {variants: [modernMedia.videoInfo.variants[0]]}}]}).videos, [{url: '', poster, variants: []}]);
 
 assert.throws(()=>parseTimeline({},''));
 console.log('Timeline fixture passed');

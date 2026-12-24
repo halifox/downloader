@@ -1,99 +1,370 @@
 'use client';
-import {useEffect,useState,useRef,type FormEvent} from 'react';
+
+import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';
-import {Card,CardHeader,CardTitle,CardDescription,CardContent,CardFooter} from '@/components/ui/card';
-import {Field,FieldGroup,FieldLabel} from '@/components/ui/field';
-import {Input} from '@/components/ui/input';
-import {Alert,AlertDescription} from '@/components/ui/alert';
-import {Badge} from '@/components/ui/badge';
-import {DownloaderLayout} from '@/components/downloader-layout';
+import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from '@/components/ui/card';
+import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible';
+import {Checkbox} from '@/components/ui/checkbox';
+import {Field, FieldGroup, FieldLabel} from '@/components/ui/field';
+import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from '@/components/ui/input-group';
+import {Alert, AlertDescription} from '@/components/ui/alert';
+import {DownloaderGuide} from '@/components/downloader-guide';
+import {SiteHeader} from '@/components/site-header';
+import {Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider} from '@/components/ui/sidebar';
+import {ChevronDownIcon, ChevronUpIcon, ClipboardPasteIcon, DownloadIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import type {Post} from '@/lib/timeline';
+import {parseTarget, type Target} from '@/lib/x-target';
+import {playbackUrl} from '@/lib/x-playback';
 
-function CookieField({id, name, label, disabled}: {
- id: string;
- name: string;
- label: string;
- disabled: boolean;
+type Session = {authToken: string; csrf: string};
+const emptySession = {authToken: '', csrf: ''};
+const storagePrefix = 'x_downloader:session:';
+const cookieStorageKey = 'x_downloader:cookies';
+
+function PostListItem({post, checked, onCheckedChange, english, t}: {
+  post: Post; checked: boolean; onCheckedChange: (checked: boolean) => void; english: boolean; t: Translate;
 }) {
- const [visible, setVisible] = useState(false);
- const [value, setValue] = useState('');
- const storageKey = 'x_downloader:session:' + name;
-
- useEffect(() => {
-  try {
-   setValue(sessionStorage.getItem(storageKey) ?? '');
-  } catch {
-   // The form still works when browser storage is blocked.
-  }
- }, [storageKey]);
-
- function remember(value: string) {
-  setValue(value);
-  try {
-   if (value) sessionStorage.setItem(storageKey, value);
-   else sessionStorage.removeItem(storageKey);
-  } catch {
-   // Keep the entered value usable even if it cannot be saved.
-  }
- }
-
- return <Field>
-  <FieldLabel htmlFor={id}>{label}</FieldLabel>
-  <div className="flex items-center gap-2">
-   <Input id={id} name={name} value={value} type={visible ? 'text' : 'password'} autoComplete="off"
-    onChange={event => remember(event.currentTarget.value)}
-    autoCapitalize="none" spellCheck={false} maxLength={512} required disabled={disabled} />
-   <Button type="button" variant="outline" aria-controls={id}
-    aria-label={`${visible ? '隐藏' : '显示'} ${label}`} onClick={() => setVisible(value => !value)}>
-    {visible ? '隐藏' : '显示'}
-   </Button>
-  </div>
- </Field>;
+  const [expanded, setExpanded] = useState(false);
+  return <li className="flex items-start gap-3 py-3">
+    <Checkbox className="mt-2" checked={checked} disabled={!post.videos.some(video => video.url)}
+      aria-label={t('选择帖子 ', 'Select post ') + post.id} onCheckedChange={onCheckedChange} />
+    <Avatar>
+      {post.avatar && <AvatarImage src={post.avatar} alt="" />}
+      <AvatarFallback>{(post.displayName || post.author || 'X').slice(0, 1).toUpperCase()}</AvatarFallback>
+    </Avatar>
+    <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-medium">{post.displayName || post.author || t('帖子', 'Post')}</span>
+        {post.author && <span className="text-muted-foreground">@{post.author}</span>}
+        {post.date && <time dateTime={new Date(post.date).toISOString()} className="text-muted-foreground">{new Date(post.date).toLocaleString(english ? 'en' : 'zh-CN')}</time>}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
+        {!expanded && <p className="col-start-1 row-start-1 truncate">{post.text}</p>}
+        <CollapsibleTrigger render={<Button type="button" size="xs" variant="outline" className="relative z-10 col-start-2 row-start-1 w-24 cursor-pointer" />}>
+          {expanded ? t('收起', 'Show less') : t('展开', 'Show more')}
+          {expanded ? <ChevronUpIcon data-icon="inline-end" aria-hidden="true" /> : <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />}
+        </CollapsibleTrigger>
+        <CollapsibleContent className="col-span-full col-start-1 row-start-1">
+          <p className="whitespace-pre-wrap wrap-anywhere pr-26">{post.text}</p>
+          {expanded && post.videos.length > 0 && <div className="mt-3 flex gap-3 overflow-x-auto">
+            {post.videos.map((video, index) => <div key={index} className={post.videos.length === 1 ? 'w-full' : 'w-64 max-w-full shrink-0'}>
+              <div className="relative aspect-video max-h-80 overflow-hidden rounded-lg bg-muted">
+                {video.url ? <video controls playsInline preload="none" src={playbackUrl(video.url)} poster={video.poster || undefined}
+                  aria-label={t('视频 ', 'Video ') + (index + 1)} className="absolute inset-0 size-full object-contain" />
+                  : <p className="p-3 text-muted-foreground">{t('视频暂不可用', 'Video unavailable')}</p>}
+              </div>
+            </div>)}
+          </div>}
+        </CollapsibleContent>
+      </div>
+    </Collapsible>
+  </li>;
 }
 
-export default function Home(){
- const [posts,setPosts]=useState<Post[]>([]),[next,setNext]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false),[done,setDone]=useState(false);
- const session=useRef<{username:string;authToken:string;csrf:string}|null>(null);
- const seen=useRef(new Set<string>());
- async function read(cursor:string){
-  if(!session.current||loading)return;
-  setLoading(true);setError('');
-  try{
-   const response=await fetch('/api/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...session.current,cursor})});
-   const data=await response.json() as {error?:string;posts?:Post[];next?:string};
-   if(!response.ok)throw new Error(data.error||'查询失败。');
-   setPosts(prev=>[...new Map([...prev,...(data.posts??[])].map(p=>[p.id,p])).values()]);
-   if(cursor)seen.current.add(cursor);
-   const nextCursor=data.next??'';
-   setNext(seen.current.has(nextCursor)?'':nextCursor);setDone(true);
-  }catch(e){setError(e instanceof Error?e.message:'查询失败。');}finally{setLoading(false);}
- }
- function submit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(loading)return;
-  const f=new FormData(e.currentTarget);
-  session.current={username:String(f.get('username')).trim(),authToken:String(f.get('authToken')).trim(),csrf:String(f.get('csrf')).trim()};
-  seen.current.clear();setPosts([]);setNext('');setDone(false);void read('');
- }
- return <DownloaderLayout active="x">
-  <header className="flex flex-col gap-3"><div><Badge variant="outline">X 时间线浏览器</Badge></div><h1 className="text-4xl font-semibold tracking-tight">Media Downloader</h1><p className="text-muted-foreground">按用户名逐页查看帖子和附带视频。</p></header>
-  <Card><CardHeader><CardTitle>读取用户时间线</CardTitle><CardDescription>仅在自己的本地或私有部署使用。会话值保存在当前标签页，刷新后自动恢复。清空输入框可移除保存的值。</CardDescription></CardHeader>
-  <CardContent className="flex flex-col gap-4">
-   <details className="text-sm"><summary className="cursor-pointer font-medium">如何找到 X Cookie？</summary><ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-muted-foreground"><li>在桌面浏览器登录 x.com。</li><li>打开开发者工具 → Application（应用）→ Storage → Cookies → https://x.com。</li><li>分别复制 auth_token 和 ct0 的 Value，填到对应输入框。不要贴到聊天、截图或公开网页。</li></ol></details>
-   <form id="lookup" autoComplete="off" onSubmit={submit}><FieldGroup>
-    <Field><FieldLabel htmlFor="username">目标用户名</FieldLabel><Input id="username" name="username" placeholder="@username" maxLength={16} required disabled={loading}/></Field>
-    <div className="grid gap-4 sm:grid-cols-2">
-     <CookieField id="auth" name="authToken" label="auth_token" disabled={loading} />
-     <CookieField id="csrf" name="csrf" label="ct0" disabled={loading} />
+function PostVideos({post, download, busy, activeFile, t}: {post: Post; download?: (url: string, name: string) => void; busy?: boolean; activeFile?: string; t: Translate}) {
+  if (!post.videos.length) return <p className="text-sm text-muted-foreground">{t("这条帖子没有视频。", "This post has no videos.")}</p>;
+  return <div className="flex flex-col gap-5">
+    {post.videos.map((video, index) => <section key={index} className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">{t("视频", "Video")} {index + 1}</h3>
+      {video.url && <div className="relative aspect-video max-h-80 w-full overflow-hidden rounded-lg bg-muted">
+        <video controls playsInline preload="none" src={playbackUrl(video.url)} poster={video.poster || undefined}
+          className="absolute inset-0 size-full object-contain" />
+      </div>}
+      {download && (video.variants.length ? <div className="flex flex-wrap gap-2">
+        {video.variants.map((variant, qualityIndex) => {
+          const name = 'x-' + post.id + '-' + (index + 1) + '-' + (qualityIndex + 1) + '.mp4';
+          return <Button key={variant.url} size="sm" variant="outline" className="w-36" disabled={busy}
+            aria-busy={activeFile === name} onClick={() => download(variant.url, name)}>
+            {activeFile === name ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中…', 'Preparing…')}</>
+              : <span className="truncate">{t('下载', 'Download')} {variant.quality}</span>}
+          </Button>;
+        })}
+      </div> : <p className="text-sm text-muted-foreground">{t("X 未提供可下载的 MP4。", "No downloadable MP4 available.")}</p>)}
+    </section>)}
+  </div>;
+}
+
+type Translate = (chinese: string, english: string) => string;
+
+export default function Home() {
+  const [english, setEnglish] = useState(false);
+  const t: Translate = (chinese, translation) => english ? translation : chinese;
+
+  useEffect(() => {
+    try { setEnglish(localStorage.getItem('x-downloader-language') === 'en'); } catch { /* Storage is optional. */ }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = english ? 'en' : 'zh-CN';
+    document.title = english ? 'X Downloader' : 'X 下载器';
+  }, [english]);
+
+  function changeLanguage(next: boolean) {
+    setEnglish(next);
+    try { localStorage.setItem('x-downloader-language', next ? 'en' : 'zh-CN'); } catch { /* Storage is optional. */ }
+  }
+  const [value, setValue] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [session, setSession] = useState<Session>(emptySession);
+  const [cookieOpen, setCookieOpen] = useState(false);
+  const [visibleCookies, setVisibleCookies] = useState({authToken: false, csrf: false});
+  const [draft, setDraft] = useState<Session>(emptySession);
+  const [mode, setMode] = useState<Target['kind']>();
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [next, setNext] = useState('');
+  const [error, setError] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
+  const [progress, setProgress] = useState<{source: string; current: number; total: number}>();
+  const downloading = useRef(false);
+  const busy = Boolean(progress);
+  const [selected, setSelected] = useState(new Set<string>());
+  const active = useRef<Target | null>(null);
+  const seen = useRef(new Set<string>());
+  const target = parseTarget(value);
+
+  useEffect(() => {
+    try {
+      const persisted = localStorage.getItem(cookieStorageKey);
+      if (persisted !== null) {
+        const saved = JSON.parse(persisted);
+        if (typeof saved?.authToken === 'string' && typeof saved?.csrf === 'string') setSession(saved);
+        return;
+      }
+      const previous = {authToken: sessionStorage.getItem(storagePrefix + 'authToken') ?? '', csrf: sessionStorage.getItem(storagePrefix + 'csrf') ?? ''};
+      setSession(previous);
+      if (previous.authToken || previous.csrf) {
+        localStorage.setItem(cookieStorageKey, JSON.stringify(previous));
+        sessionStorage.removeItem(storagePrefix + 'authToken');
+        sessionStorage.removeItem(storagePrefix + 'csrf');
+      }
+    } catch { /* The form also works without storage. */ }
+  }, []);
+
+  function openCookies() {
+    setDraft(session);
+    setVisibleCookies({authToken: false, csrf: false});
+    setCookieOpen(true);
+  }
+
+  function saveCookies(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const saved = {authToken: draft.authToken.trim(), csrf: draft.csrf.trim()};
+    try {
+      localStorage.setItem(cookieStorageKey, JSON.stringify(saved));
+      setError('');
+    } catch {
+      setError(t('浏览器无法持久保存 Cookie，本次填写仅在当前页面生效。', 'The browser could not save the cookies. They are available on this page until it closes or reloads.'));
+    }
+    setSession(saved);
+    setCookieOpen(false);
+  }
+
+  async function load(query: Target, cursor = '') {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/posts', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({...session, ...(query.kind === 'post' ? {postId: query.id} : {username: query.username}), cursor}),
+      });
+      const data = await response.json() as {error?: string; posts?: Post[]; next?: string};
+      if (!response.ok) throw new Error(data.error || t("读取失败。", "Could not load results."));
+      if (!cursor) {
+        active.current = query;
+        seen.current.clear();
+        setMode(query.kind);
+        setSelected(new Set());
+      }
+      setPosts(previous => [...new Map([...(cursor ? previous : []), ...(data.posts ?? [])].map(post => [post.id, post])).values()]);
+      if (cursor) seen.current.add(cursor);
+      const nextCursor = data.next ?? '';
+      setNext(seen.current.has(nextCursor) ? '' : nextCursor);
+      setDone(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t("读取失败。", "Could not load results."));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function pasteSearch() {
+    setError('');
+    try {
+      const pasted = (await navigator.clipboard.readText()).trim();
+      if (pasted) setValue(pasted.slice(0, 2048));
+      else setError(t('剪贴板没有可粘贴的文字。', 'There is no text to paste.'));
+    } catch {
+      setError(t('无法读取剪贴板，请长按输入框手动粘贴。', 'Could not read the clipboard. Touch and hold the input to paste manually.'));
+      searchInput.current?.focus();
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    if (!target) { setError(t("请输入 X 帖子链接、用户主页链接或用户名。", "Enter an X post URL, profile URL, or username.")); return; }
+    if (!session.authToken || !session.csrf) { openCookies(); return; }
+    setDownloadMessage('');
+    void load(target);
+  }
+
+  async function downloadFiles(files: {url: string; name: string}[], source: string) {
+    if (downloading.current || !files.length) return;
+    downloading.current = true;
+    setDownloadMessage('');
+    let completed = 0;
+    for (const [index, {url, name}] of files.entries()) {
+      setProgress({source, current: index + 1, total: files.length});
+      try {
+        const response = await fetch('/api/download', {method: 'POST', body: new URLSearchParams({platform: 'x', url})});
+        if (!response.ok) continue;
+        const objectUrl = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+        completed += 1;
+      } catch { /* Keep processing the remaining files. */ }
+    }
+    if (completed < files.length) setDownloadMessage(t('下载失败，请重试。', 'Download failed. Try again.'));
+    downloading.current = false;
+    setProgress(undefined);
+  }
+
+  function downloadPosts(items: Post[]) {
+    void downloadFiles(items.flatMap(post => post.videos.flatMap((video, index) => video.url ? [{url: video.url, name: 'x-' + post.id + '-' + (index + 1) + '.mp4'}] : [])), 'batch');
+  }
+
+  const available = posts.filter(post => post.videos.some(video => video.url));
+  const download = (url: string, name: string, source = name) => void downloadFiles([{url, name}], source);
+
+  return <SidebarProvider style={{'--sidebar-width': 'calc(var(--spacing) * 72)', '--header-height': 'calc(var(--spacing) * 12)'} as React.CSSProperties}>
+    <Sidebar variant="inset">
+      <SidebarHeader className="px-4 py-3 font-semibold">Twitter Video Downloader (X Downloader)</SidebarHeader>
+      <SidebarContent><SidebarGroup><SidebarMenu><SidebarMenuItem>
+        <SidebarMenuButton isActive render={<a href="/" aria-current="page" />}><DownloadIcon />{t("下载视频", "Download videos")}</SidebarMenuButton>
+      </SidebarMenuItem></SidebarMenu></SidebarGroup></SidebarContent>
+    </Sidebar>
+    <SidebarInset className="min-w-0">
+      <SiteHeader english={english} onLanguageChange={changeLanguage} />
+      <div className="@container/main flex flex-1 flex-col">
+      <div className="mx-auto grid w-full max-w-7xl items-start gap-4 px-4 py-4 md:gap-6 md:py-6 lg:px-6 @min-[56rem]/main:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="flex min-w-0 flex-col gap-4">
+    <Card className="mx-auto w-full max-w-5xl">
+      <CardContent>
+        <form onSubmit={submit}>
+          <FieldGroup><Field>
+            <FieldLabel htmlFor="target" className="sr-only">{t("X 链接或用户名", "X link or username")}</FieldLabel>
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <InputGroup className="basis-full sm:min-w-0 sm:flex-1">
+                <InputGroupInput id="target" ref={searchInput} className="min-w-0" placeholder={t('粘贴帖子或主页链接，或输入 @用户名', 'Paste a post or profile link, or enter @username')} value={value} onChange={event => setValue(event.target.value)}
+                  maxLength={2048} autoComplete="off" spellCheck={false} required disabled={loading} />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton type="button" size="icon-xs" aria-label={t('粘贴', 'Paste')} title={t('粘贴', 'Paste')} disabled={loading} onClick={pasteSearch}>
+                    <ClipboardPasteIcon aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              <Button type="submit" className="w-28 shrink-0" disabled={loading}>{loading ? t("正在读取…", "Loading…") : target?.kind === 'user' ? t("查看帖子", "View posts") : t("查询视频", "Find videos")}</Button>
+              <Button type="button" variant="outline" className="shrink-0" aria-haspopup="dialog" onClick={openCookies}>{t("Cookie 设置", "Cookie settings")}</Button>
+            </div>
+          </Field></FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
+
+    {(error || downloadMessage) && <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 ml-auto flex max-w-sm flex-col gap-2" role="region" aria-label={t('操作通知', 'Notifications')}>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {downloadMessage && <Alert variant="destructive"><AlertDescription>{downloadMessage}</AlertDescription></Alert>}
+    </div>}
+    {done && <Card>
+    {mode === 'post' && posts.map(post => <section key={post.id} className="flex flex-col gap-4 not-first:border-t not-first:border-border not-first:pt-4">
+      <CardHeader><CardTitle>{post.author ? '@' + post.author : t("帖子视频", "Post videos")}</CardTitle>{post.text && <CardDescription className="whitespace-pre-wrap break-words">{post.text}</CardDescription>}</CardHeader>
+      <CardContent><PostVideos post={post} download={download} busy={busy} activeFile={progress?.source} t={t} /></CardContent>
+    </section>)}
+
+    {mode === 'user' && <>
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>{t('帖子', 'Posts')}</CardTitle>
+          <label className="flex items-center gap-2">
+            <Checkbox disabled={!available.length} checked={available.length > 0 && selected.size === available.length}
+              indeterminate={selected.size > 0 && selected.size < available.length}
+              onCheckedChange={checked => setSelected(new Set(checked ? available.map(post => post.id) : []))} />
+            {t('全选可下载帖子', 'Select all downloadable posts')}
+          </label>
+          <Button type="button" size="sm" className="w-44" disabled={busy || selected.size === 0} aria-busy={progress?.source === 'batch'}
+            onClick={() => downloadPosts(available.filter(post => selected.has(post.id)))}>
+            {progress?.source === 'batch' ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中', 'Preparing')} {progress.current} / {progress.total}</> : selected.size > 0
+              ? t(`批量下载（${selected.size} 条）`, `Download selected (${selected.size})`)
+              : t('批量下载', 'Batch download')}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y divide-border">
+          {posts.map(post => <PostListItem key={post.id} post={post} checked={selected.has(post.id)} english={english} t={t}
+            onCheckedChange={checked => setSelected(previous => {
+              const updated = new Set(previous);
+              if (checked) updated.add(post.id);
+              else updated.delete(post.id);
+              return updated;
+            })} />)}
+          {!posts.length && <li>{t('没有找到帖子。', 'No posts found.')}</li>}
+        </ul>
+      </CardContent>
+      <CardFooter className="min-h-16">
+        {next ? <Button variant="outline" className="w-28" disabled={loading} onClick={() => { if (active.current) void load(active.current, next); }}>{loading ? t("正在读取…", "Loading…") : t("加载更多", "Load more")}</Button>
+          : <p className="text-sm text-muted-foreground">{t("已到达 X 当前接口可返回的末尾。", "No more posts returned by X.")}</p>}
+      </CardFooter>
+    </>}
+    </Card>}
     </div>
-   </FieldGroup></form>
-  </CardContent><CardFooter><Button type="submit" form="lookup" disabled={loading}>{loading?'正在读取…':'查看帖子'}</Button></CardFooter></Card>
-  {error&&<Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-  {done&&<section className="flex flex-col gap-4" aria-label="帖子查询结果">
-   <h2 className="text-lg font-semibold" aria-live="polite">已加载 {posts.length} 条帖子</h2>
-   {posts.map(p=><Card key={p.id}><CardHeader><CardTitle>{p.author?'@'+p.author:'帖子'}</CardTitle><CardDescription>{p.date&&new Date(p.date).toLocaleString('zh-CN')}</CardDescription></CardHeader>
-    <CardContent className="flex flex-col gap-4"><p className="whitespace-pre-wrap break-words">{p.text}</p>{p.videos.map((v,i)=>v.url?<div key={i} className="flex flex-col gap-2"><video controls playsInline preload="none" src={v.url} poster={v.poster||undefined} className="max-h-96 w-full rounded-lg bg-muted"/><form action="/api/download" method="post"><input type="hidden" name="platform" value="x"/><input type="hidden" name="url" value={v.url}/><Button type="submit" variant="outline">下载视频</Button></form></div>:<p key={i} className="text-sm text-muted-foreground">此帖含视频，X 未提供可直接播放的 MP4。</p>)}</CardContent>
-    <CardFooter><a className="text-sm underline underline-offset-4" href={'https://x.com/i/status/'+p.id} target="_blank" rel="noreferrer">在 X 查看原帖 ↗</a></CardFooter></Card>)}
-   {next?<Button variant="outline" onClick={()=>void read(next)} disabled={loading}>{loading?'正在读取…':'加载更多'}</Button>:<p className="text-sm text-muted-foreground">已到达当前接口可返回的末尾，不代表账号的完整历史。</p>}
-  </section>}
- </DownloaderLayout>;
+    <DownloaderGuide english={english} />
+
+    <Dialog open={cookieOpen} onOpenChange={setCookieOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("X Cookie 设置", "X Cookie settings")}</DialogTitle>
+          <DialogDescription>{t("登录 x.com 后，打开开发者工具 → Application → Storage → Cookies → https://x.com，复制 auth_token 和 ct0 的 Value。", "Sign in to x.com. In Developer Tools, open Application → Storage → Cookies → https://x.com and copy the values of auth_token and ct0.")}</DialogDescription>
+        </DialogHeader>
+        <form id="x-cookie-form" onSubmit={saveCookies} autoComplete="off">
+          <FieldGroup>{(['authToken', 'csrf'] as const).map(key => {
+            const label = key === 'authToken' ? 'auth_token' : 'ct0';
+            const visible = visibleCookies[key];
+            const toggleLabel = visible ? t('隐藏', 'Hide') : t('显示', 'Show');
+            return <Field key={key}>
+              <FieldLabel htmlFor={key}>{label}</FieldLabel>
+              <InputGroup>
+                <InputGroupInput id={key} type={visible ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
+                  maxLength={512} value={draft[key]} onChange={event => setDraft({...draft, [key]: event.target.value})} />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton type="button" size="icon-xs" aria-controls={key} aria-label={toggleLabel + ' ' + label}
+                    onClick={() => setVisibleCookies(previous => ({...previous, [key]: !previous[key]}))}>
+                    {visible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>;
+          })}</FieldGroup>
+        </form>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" type="button" />}>{t("取消", "Cancel")}</DialogClose>
+          <Button type="submit" form="x-cookie-form">{t("保存", "Save")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+
+      </div>
+      </div>
+    </SidebarInset>
+  </SidebarProvider>;
 }
