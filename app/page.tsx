@@ -6,10 +6,8 @@ import {Field,FieldGroup,FieldLabel} from '@/components/ui/field';
 import {Input} from '@/components/ui/input';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
-import {Sidebar,SidebarContent,SidebarGroup,SidebarHeader,SidebarInset,SidebarMenu,SidebarMenuBadge,SidebarMenuButton,SidebarMenuItem,SidebarProvider,SidebarTrigger} from '@/components/ui/sidebar';
+import {DownloaderLayout} from '@/components/downloader-layout';
 import type {Post} from '@/lib/timeline';
-
-const upcomingDownloaders = ['Instagram 下载器', 'TikTok 视频下载器', 'Facebook 下载器'];
 
 function CookieField({id, name, label, disabled}: {
  id: string;
@@ -76,31 +74,7 @@ export default function Home(){
   session.current={username:String(f.get('username')).trim(),authToken:String(f.get('authToken')).trim(),csrf:String(f.get('csrf')).trim()};
   seen.current.clear();setPosts([]);setNext('');setDone(false);void read('');
  }
- return <SidebarProvider>
-  <Sidebar variant="inset">
-   <SidebarHeader className="px-4 py-3 font-semibold">Media Downloader</SidebarHeader>
-   <SidebarContent>
-    <SidebarGroup>
-     <nav aria-label="平台下载器">
-      <SidebarMenu>
-       <SidebarMenuItem>
-        <SidebarMenuButton isActive render={<a href="/" aria-current="page" />}>X 下载器</SidebarMenuButton>
-       </SidebarMenuItem>
-       {upcomingDownloaders.map(label => <SidebarMenuItem key={label}>
-        <SidebarMenuButton type="button" disabled className="pr-12">{label}</SidebarMenuButton>
-        <SidebarMenuBadge>待开放</SidebarMenuBadge>
-       </SidebarMenuItem>)}
-      </SidebarMenu>
-     </nav>
-    </SidebarGroup>
-   </SidebarContent>
-  </Sidebar>
-  <SidebarInset>
-   <header className="flex h-12 items-center gap-2 border-b px-4">
-    <SidebarTrigger aria-label="切换侧栏" />
-    <span className="text-sm font-medium">X 时间线</span>
-   </header>
-   <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-10">
+ return <DownloaderLayout active="x">
   <header className="flex flex-col gap-3"><div><Badge variant="outline">X 时间线浏览器</Badge></div><h1 className="text-4xl font-semibold tracking-tight">Media Downloader</h1><p className="text-muted-foreground">按用户名逐页查看帖子和附带视频。</p></header>
   <Card><CardHeader><CardTitle>读取用户时间线</CardTitle><CardDescription>仅在自己的本地或私有部署使用。会话值保存在当前标签页，刷新后自动恢复。清空输入框可移除保存的值。</CardDescription></CardHeader>
   <CardContent className="flex flex-col gap-4">
@@ -121,7 +95,5 @@ export default function Home(){
     <CardFooter><a className="text-sm underline underline-offset-4" href={'https://x.com/i/status/'+p.id} target="_blank" rel="noreferrer">在 X 查看原帖 ↗</a></CardFooter></Card>)}
    {next?<Button variant="outline" onClick={()=>void read(next)} disabled={loading}>{loading?'正在读取…':'加载更多'}</Button>:<p className="text-sm text-muted-foreground">已到达当前接口可返回的末尾，不代表账号的完整历史。</p>}
   </section>}
-   </div>
-  </SidebarInset>
- </SidebarProvider>;
+ </DownloaderLayout>;
 }
