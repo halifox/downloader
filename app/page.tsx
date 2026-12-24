@@ -6,6 +6,7 @@ import {Field,FieldGroup,FieldLabel} from '@/components/ui/field';
 import {Input} from '@/components/ui/input';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
+import {Sidebar,SidebarHeader,SidebarInset,SidebarProvider,SidebarTrigger} from '@/components/ui/sidebar';
 import type {Post} from '@/lib/timeline';
 
 function CookieField({id, name, label, disabled}: {
@@ -73,7 +74,16 @@ export default function Home(){
   session.current={username:String(f.get('username')).trim(),authToken:String(f.get('authToken')).trim(),csrf:String(f.get('csrf')).trim()};
   seen.current.clear();setPosts([]);setNext('');setDone(false);void read('');
  }
- return <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-5 py-10">
+ return <SidebarProvider>
+  <Sidebar variant="inset">
+   <SidebarHeader className="px-4 py-3 font-semibold">x_downloader</SidebarHeader>
+  </Sidebar>
+  <SidebarInset>
+   <header className="flex h-12 items-center gap-2 border-b px-4">
+    <SidebarTrigger aria-label="切换侧栏" />
+    <span className="text-sm font-medium">X 时间线</span>
+   </header>
+   <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-10">
   <header className="flex flex-col gap-3"><div><Badge variant="outline">X 时间线浏览器</Badge></div><h1 className="text-4xl font-semibold tracking-tight">x_downloader</h1><p className="text-muted-foreground">按用户名逐页查看帖子和附带视频。</p></header>
   <Card><CardHeader><CardTitle>读取用户时间线</CardTitle><CardDescription>仅在自己的本地或私有部署使用。会话值保存在当前标签页，刷新后自动恢复。清空输入框可移除保存的值。</CardDescription></CardHeader>
   <CardContent className="flex flex-col gap-4">
@@ -94,5 +104,7 @@ export default function Home(){
     <CardFooter><a className="text-sm underline underline-offset-4" href={'https://x.com/i/status/'+p.id} target="_blank" rel="noreferrer">在 X 查看原帖 ↗</a></CardFooter></Card>)}
    {next?<Button variant="outline" onClick={()=>void read(next)} disabled={loading}>{loading?'正在读取…':'加载更多'}</Button>:<p className="text-sm text-muted-foreground">已到达当前接口可返回的末尾，不代表账号的完整历史。</p>}
   </section>}
- </main>;
+   </div>
+  </SidebarInset>
+ </SidebarProvider>;
 }
