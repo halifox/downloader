@@ -3,15 +3,15 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';
-import {Card, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card';
-import {Checkbox} from '@/components/ui/checkbox';
+import {Card, CardContent, CardFooter} from '@/components/ui/card';
 import {Field, FieldGroup, FieldLabel} from '@/components/ui/field';
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from '@/components/ui/input-group';
 import {toast} from 'sonner';
 import {PostListItem} from '@/components/post-list-item';
+import {DownloaderLayout, DownloaderQuery, PostResultsHeader} from '@/components/downloader-pane';
 import {DownloaderGuide} from '@/components/downloader-guide';
 import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
-import {ClipboardPasteIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
+import {EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import {parsePost, parseTimeline, type Post} from '@/lib/timeline';
 import {parseTarget, type Target} from '@/lib/x-target';
 
@@ -185,64 +185,23 @@ export default function TwitterDownloader() {
   }
 
   const available = posts.filter(post => post.photos?.length || post.videos.some(video => video.url));
-  const allExpanded = posts.length > 0 && posts.every(post => expandedPosts.has(post.id));
   const download = (url: string, name: string, source = name) => void downloadFiles([{url, name}], source);
 
   return <DownloaderShell page="twitter" language={language}>
-      <div className="@container/main flex flex-1 flex-col">
-      <div className="mx-auto grid w-full max-w-7xl items-start gap-4 px-4 py-4 md:gap-6 md:py-6 lg:px-6 @min-[56rem]/main:grid-cols-[minmax(0,1fr)_20rem]">
-    <div className="flex min-w-0 flex-col gap-4">
-    <Card className="mx-auto w-full max-w-5xl">
-      <CardContent>
-        <form onSubmit={submit}>
-          <FieldGroup><Field>
-            <FieldLabel htmlFor="target" className="sr-only">{t("X 链接或用户名", "X link or username")}</FieldLabel>
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <InputGroup className="basis-full sm:min-w-0 sm:flex-1">
-                <InputGroupInput id="target" ref={searchInput} className="min-w-0" placeholder={t('粘贴帖子或主页链接，或输入 @用户名', 'Paste a post or profile link, or enter @username')} value={value} onChange={event => setValue(event.target.value)}
-                  maxLength={2048} autoComplete="off" spellCheck={false} required disabled={loading} />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton type="button" size="icon-xs" aria-label={t('粘贴', 'Paste')} title={t('粘贴', 'Paste')} disabled={loading} onClick={pasteSearch}>
-                    <ClipboardPasteIcon aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-              <Button type="submit" className="w-28 shrink-0" disabled={loading}>{loading ? t("正在读取…", "Loading…") : target?.kind === 'user' ? t("查看帖子", "View posts") : t("查询视频", "Find videos")}</Button>
-              <Button type="button" variant="outline" className="shrink-0" aria-haspopup="dialog" onClick={openCookies}>{t("Cookie 设置", "Cookie settings")}</Button>
-            </div>
-          </Field></FieldGroup>
-        </form>
-      </CardContent>
-    </Card>
+    <DownloaderLayout guide={<DownloaderGuide english={english} />}>
+    <DownloaderQuery t={t} input={searchInput} value={value} onChange={setValue} loading={loading}
+      label={t('X 链接或用户名', 'X link or username')}
+      placeholder={t('粘贴帖子或主页链接，或输入 @用户名', 'Paste a post or profile link, or enter @username')}
+      submitLabel={target?.kind === 'user' ? t('查看帖子', 'View posts') : t('查询视频', 'Find videos')}
+      onSubmit={submit} onPaste={pasteSearch} onCookies={openCookies} />
 
     {done && <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Checkbox aria-label={t('全选可下载帖子', 'Select all downloadable posts')}
-              disabled={!available.length} checked={available.length > 0 && selected.size === available.length}
-              indeterminate={selected.size > 0 && selected.size < available.length}
-              onCheckedChange={checked => setSelected(new Set(checked ? available.map(post => post.id) : []))} />
-            <CardTitle>{t('帖子', 'Posts')}</CardTitle>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={!posts.length || allExpanded}
-            onClick={() => setExpandedPosts(new Set(posts.map(post => post.id)))}>
-            {t('全部展开', 'Expand all')}
-          </Button>
-          <Button type="button" size="sm" variant="outline" disabled={expandedPosts.size === 0}
-            onClick={() => setExpandedPosts(new Set())}>
-            {t('全部折叠', 'Collapse all')}
-          </Button>
-          <Button type="button" size="sm" disabled={busy || selected.size === 0} aria-busy={progress?.source === 'batch'}
-            onClick={() => downloadPosts(available.filter(post => selected.has(post.id)))}>
-            {progress?.source === 'batch' ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中', 'Preparing')} {progress.current} / {progress.total}</> : selected.size > 0
-              ? t(`批量下载（${selected.size} 条）`, `Download selected (${selected.size})`)
-              : t('批量下载', 'Batch download')}
-          </Button>
-          </div>
-        </div>
-      </CardHeader>
+      <PostResultsHeader t={t} available={available.length} selected={selected.size} postCount={posts.length}
+        expanded={expandedPosts.size} busy={busy} progress={progress?.source === 'batch' ? progress : undefined}
+        onSelectAll={checked => setSelected(new Set(checked ? available.map(post => post.id) : []))}
+        onExpandAll={() => setExpandedPosts(new Set(posts.map(post => post.id)))}
+        onCollapseAll={() => setExpandedPosts(new Set())}
+        onDownload={() => downloadPosts(available.filter(post => selected.has(post.id)))} />
       <CardContent>
         <ul className="divide-y divide-border">
           {posts.map(post => <PostListItem key={post.id} post={post} checked={selected.has(post.id)} english={english} t={t}
@@ -268,8 +227,7 @@ export default function TwitterDownloader() {
           : <p className="text-sm text-muted-foreground">{t("帖子已经全部加载完毕", "All posts have been loaded.")}</p>}
       </CardFooter>
     </Card>}
-    </div>
-    <DownloaderGuide english={english} />
+    </DownloaderLayout>
 
     <Dialog open={cookieOpen} onOpenChange={open => {
       if (!open) pendingLogin.current = null;
@@ -308,7 +266,5 @@ export default function TwitterDownloader() {
     </Dialog>
 
 
-      </div>
-      </div>
   </DownloaderShell>;
 }

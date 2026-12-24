@@ -1,13 +1,14 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent} from 'react';
-import {ClipboardPasteIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
+import {EyeIcon, EyeOffIcon} from 'lucide-react';
 import {toast} from 'sonner';
 import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
+import {DownloaderLayout, DownloaderQuery, PostResultsHeader} from '@/components/downloader-pane';
 import {InstagramGuide} from '@/components/instagram-guide';
 import {PostListItem} from '@/components/post-list-item';
 import {Button} from '@/components/ui/button';
-import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
+import {Card, CardContent} from '@/components/ui/card';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {Field, FieldLabel} from '@/components/ui/field';
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from '@/components/ui/input-group';
@@ -158,48 +159,25 @@ export default function InstagramDownloader() {
   }
 
   const busy = loading || Boolean(progress);
+  const downloadable = post?.videos.some(video => video.url) ?? false;
   return <DownloaderShell page="instagram" language={language}>
-    <div className="@container/main flex flex-1 flex-col">
-      <div className="mx-auto grid w-full max-w-7xl items-start gap-4 px-4 py-4 md:gap-6 md:py-6 lg:px-6 @min-[56rem]/main:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card><CardContent>
-            <form onSubmit={submit} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-              <InputGroup className="basis-full sm:min-w-0 sm:flex-1">
-                <InputGroupInput ref={input} aria-label={t('Instagram 链接', 'Instagram link')}
-                  placeholder={t('粘贴 Instagram Reel 或帖子链接', 'Paste an Instagram Reel or post URL')}
-                  value={value} onChange={event => setValue(event.target.value)} maxLength={2048} autoComplete="off" spellCheck={false} required disabled={busy} />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton type="button" size="icon-xs" aria-label={t('粘贴', 'Paste')} disabled={busy} onClick={paste}>
-                    <ClipboardPasteIcon aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
-              <Button type="submit" className="w-28 shrink-0" disabled={busy} aria-busy={loading}>
-                {loading ? t('正在读取…', 'Loading…') : t('查询视频', 'Find videos')}
-              </Button>
-              <Button type="button" variant="outline" className="shrink-0" aria-haspopup="dialog" disabled={busy} onClick={openCookies}>
-                {t('Cookie 设置', 'Cookie settings')}
-              </Button>
-            </form>
-          </CardContent></Card>
+    <DownloaderLayout guide={<InstagramGuide english={english} />}>
+      <DownloaderQuery t={t} input={input} value={value} onChange={setValue} loading={loading} disabled={busy}
+        label={t('Instagram 链接', 'Instagram link')}
+        placeholder={t('粘贴 Instagram Reel 或帖子链接', 'Paste an Instagram Reel or post URL')}
+        submitLabel={t('查询视频', 'Find videos')} onSubmit={submit} onPaste={paste} onCookies={openCookies} />
           {post && <Card>
-            <CardHeader><div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>{t('帖子', 'Posts')}</CardTitle>
-              <Button type="button" size="sm" disabled={busy || !selected} aria-busy={progress?.batch}
-                onClick={() => void download(post.videos.map((video, index) => ({url: video.url, name: 'instagram-' + post.id + '-' + (index + 1) + '.mp4'})), true)}>
-                {progress?.batch ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中', 'Preparing')} {progress.current} / {progress.total}</> : t('批量下载', 'Batch download')}
-              </Button>
-            </div></CardHeader>
+            <PostResultsHeader t={t} available={Number(downloadable)} selected={Number(downloadable && selected)}
+              postCount={1} expanded={Number(expanded)} busy={busy} progress={progress?.batch ? progress : undefined}
+              onSelectAll={setSelected} onExpandAll={() => setExpanded(true)} onCollapseAll={() => setExpanded(false)}
+              onDownload={() => void download(post.videos.flatMap((video, index) => video.url ? [{url: video.url, name: 'instagram-' + post.id + '-' + (index + 1) + '.mp4'}] : []), true)} />
             <CardContent><ul>
               <PostListItem platform="instagram" post={post} checked={selected} onCheckedChange={setSelected}
                 english={english} t={t} busy={busy} preparing={Boolean(progress && !progress.batch)} expanded={expanded}
                 onExpandedChange={setExpanded} download={(url, name) => void download([{url, name}])} />
             </ul></CardContent>
           </Card>}
-        </div>
-        <InstagramGuide english={english} />
-      </div>
-    </div>
+    </DownloaderLayout>
     <Dialog open={cookieOpen} onOpenChange={setCookieOpen}>
       <DialogContent>
         <DialogHeader>
