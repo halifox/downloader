@@ -91,7 +91,7 @@ export default function Home(){
   {done&&<section className="flex flex-col gap-4" aria-label="帖子查询结果">
    <h2 className="text-lg font-semibold" aria-live="polite">已加载 {posts.length} 条帖子</h2>
    {posts.map(p=><Card key={p.id}><CardHeader><CardTitle>{p.author?'@'+p.author:'帖子'}</CardTitle><CardDescription>{p.date&&new Date(p.date).toLocaleString('zh-CN')}</CardDescription></CardHeader>
-    <CardContent className="flex flex-col gap-4"><p className="whitespace-pre-wrap break-words">{p.text}</p>{p.videos.map((v,i)=>v.url?<video key={i} controls playsInline preload="none" src={v.url} poster={v.poster||undefined} className="max-h-96 w-full rounded-lg bg-muted"/>:<p key={i} className="text-sm text-muted-foreground">此帖含视频，X 未提供可直接播放的 MP4。</p>)}</CardContent>
+    <CardContent className="flex flex-col gap-4"><p className="whitespace-pre-wrap break-words">{p.text}</p>{p.videos.map((v,i)=>v.url?<div key={i} className="flex flex-col gap-2"><video controls playsInline preload="none" src={v.url} poster={v.poster||undefined} className="max-h-96 w-full rounded-lg bg-muted"/><form action="/api/download" method="post"><input type="hidden" name="platform" value="x"/><input type="hidden" name="url" value={v.url}/><Button type="submit" variant="outline">下载视频</Button></form></div>:<p key={i} className="text-sm text-muted-foreground">此帖含视频，X 未提供可直接播放的 MP4。</p>)}</CardContent>
     <CardFooter><a className="text-sm underline underline-offset-4" href={'https://x.com/i/status/'+p.id} target="_blank" rel="noreferrer">在 X 查看原帖 ↗</a></CardFooter></Card>)}
    {next?<Button variant="outline" onClick={()=>void read(next)} disabled={loading}>{loading?'正在读取…':'加载更多'}</Button>:<p className="text-sm text-muted-foreground">已到达当前接口可返回的末尾，不代表账号的完整历史。</p>}
   </section>}

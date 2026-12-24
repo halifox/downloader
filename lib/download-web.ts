@@ -51,6 +51,8 @@ function collectJson(platform: string, root: unknown, add: (value: unknown) => v
       for (const version of Object.values(record(item.video_list) ?? {})) {
         add(record(version)?.url);
       }
+    } else if (platform === 'bilibili') {
+      if (Array.isArray(item.durl) && item.durl.length === 1) add(record(item.durl[0])?.url);
     }
     const types = Array.isArray(item['@type']) ? item['@type'] : [item['@type']];
     if (types.includes('VideoObject')) add(item.contentUrl);
@@ -89,6 +91,11 @@ export function extractWebVideo(platform: string, html: string): string[] {
     const id = attrs.get('id');
     const type = attrs.get('type')?.toLowerCase();
     const tiktokState = platform === 'tiktok' && (id === '__UNIVERSAL_DATA_FOR_REHYDRATION__' || id === 'SIGI_STATE');
+    const bilibiliState = platform === 'bilibili' && /^\s*window\.__playinfo__\s*=/.test(source);
+    if (bilibiliState) {
+      try { collectJson(platform, JSON.parse(source.replace(/^\s*window\.__playinfo__\s*=\s*/, '').trim().replace(/;$/, '')), add); } catch { /* Ignore invalid state. */ }
+      continue;
+    }
     if (!tiktokState && type !== 'application/json' && type !== 'application/ld+json') continue;
     let data: unknown;
     try { data = JSON.parse(source); } catch { continue; }

@@ -9,13 +9,21 @@ import {downloadPlatforms} from '@/lib/download-platforms';
 export default async function PlatformDownloader({params}: {params: Promise<{platform: string}>}) {
  const {platform} = await params;
  if (!Object.hasOwn(downloadPlatforms, platform)) notFound();
- const {label, hint} = downloadPlatforms[platform as keyof typeof downloadPlatforms];
+ const entry = downloadPlatforms[platform as keyof typeof downloadPlatforms];
+ const {label, hint} = entry;
+
+ if ('official' in entry) return <DownloaderLayout active={platform}>
+  <Card>
+   <CardHeader><CardTitle><h1>{label}</h1></CardTitle><CardDescription>{hint}</CardDescription></CardHeader>
+   <CardFooter><a className="underline" href={entry.official} target="_blank" rel="noreferrer">前往平台使用官方下载</a></CardFooter>
+  </Card>
+ </DownloaderLayout>;
 
  return <DownloaderLayout active={platform}>
   <Card>
    <CardHeader>
     <CardTitle><h1>{label}</h1></CardTitle>
-    <CardDescription>支持上游提供的完整 MP4。请仅下载你有权保存的内容。</CardDescription>
+    <CardDescription>支持上游提供的完整视频文件。请仅下载你有权保存的内容。</CardDescription>
    </CardHeader>
    <CardContent>
     <form id="download-video" method="post" action="/api/download">
@@ -31,7 +39,7 @@ export default async function PlatformDownloader({params}: {params: Promise<{pla
     </form>
    </CardContent>
    <CardFooter>
-    <Button type="submit" form="download-video">下载 MP4</Button>
+    <Button type="submit" form="download-video">下载视频</Button>
    </CardFooter>
   </Card>
  </DownloaderLayout>;
