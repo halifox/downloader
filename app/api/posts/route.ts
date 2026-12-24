@@ -12,10 +12,12 @@ export async function POST(req: Request) {
   const single = typeof postId === 'string' && /^\d{1,20}$/.test(postId);
   const cursor = input?.cursor ?? '';
   const validToken = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9%._~-]{8,512}$/.test(value);
-  if ((!single && (postId !== undefined || !/^[A-Za-z0-9_]{1,15}$/.test(username))) || typeof cursor !== 'string' || cursor.length > 4096 || !validToken(input?.authToken) || !validToken(input?.csrf)) return reply({error:'请检查帖子链接、用户名和两项会话值。'},400);
+  const guest = single && input.authToken === undefined && input.csrf === undefined;
+  if ((!single && (postId !== undefined || !/^[A-Za-z0-9_]{1,15}$/.test(username))) || typeof cursor !== 'string' || cursor.length > 4096 || (!guest && (!validToken(input?.authToken) || !validToken(input?.csrf)))) return reply({error:'请检查帖子链接、用户名和两项会话值。'},400);
   const names = ['xclientsfeaturesappviewerisloggedin','xclientsfeaturestranslationgroktranslatedpostenabled','replydownvoteenabled','postctafetchenabled','xclientsfeaturestweetcomponentsgrokanalyzepost','xclientsfeaturestranslationnoteautotranslationenabled','liveeventpostcontextenabled','sportspostcontextenabled'];
   const vars = {screenName:username, cursor, count:100, sortByMostLiked:false, ...Object.fromEntries(names.map((n,i) => ['__relay_internal__pv__'+n+'relayprovider',i<2]))};
-  const id = single ? process.env.X_POST_QUERY_ID || 'U8lc5aomF5krJzZ9vJ9wxg' : process.env.X_USER_TWEETS_QUERY_ID || 'jiF1DduqwzFSPmvRffg82g';
+  const id = guest ? process.env.X_GUEST_POST_QUERY_ID || '2ICDjqPd81tulZcYrtpTuQ'
+    : single ? process.env.X_POST_QUERY_ID || 'U8lc5aomF5krJzZ9vJ9wxg' : process.env.X_USER_TWEETS_QUERY_ID || 'jiF1DduqwzFSPmvRffg82g';
   const url = new URL('https://x.com');
   url.pathname = '/i/api/graphql/' + encodeURIComponent(id) + (single ? '/TweetResultByRestId' : '/UserTweets');
   url.searchParams.set('variables',JSON.stringify(single ? {tweetId:postId, withCommunity:false, includePromotedContent:false, withVoice:false, withBirdwatchNotes:true} : vars));
@@ -25,18 +27,37 @@ export async function POST(req: Request) {
     url.searchParams.set('features', JSON.stringify(Object.fromEntries([ ...enabled.split(' ').map(key => [key, true]), ...disabled.split(' ').map(key => [key, false]) ])));
   }
   try {
-    const res = await fetch(url, {redirect:'manual', cache:'no-store', signal:AbortSignal.timeout(15000), headers:{
-      accept:'application/json', authorization:'Bearer '+bearer, cookie:'auth_token='+input.authToken+'; ct0='+input.csrf,
-      'x-csrf-token':input.csrf, 'x-twitter-auth-type':'OAuth2Session', 'x-twitter-active-user':'yes',
-    }});
+    const signal = AbortSignal.timeout(15000);
+    const headers = new Headers({accept:'application/json', authorization:'Bearer '+bearer});
+    if (guest) {
+      const activation = await fetch('https://api.x.com/1.1/guest/activate.json', {method:'POST', redirect:'manual', cache:'no-store', signal, headers});
+      if (activation.status === 429) return reply({error:'X 暂时限制了请求频率，请稍后再试。'},429);
+      if (activation.status === 404) return reply({code:'guest_unavailable', error:'X 访客查询暂时不可用，请使用自己的 X Cookie 继续。'},503);
+      if (!activation.ok) return reply({error:'暂时无法获取 X 访客令牌，请稍后重试。'},502);
+      const {guest_token: token} = await activation.json() as {guest_token?: unknown};
+      if (typeof token !== 'string' || !/^\d+$/.test(token)) return reply({error:'X 未返回有效的访客令牌。'},502);
+      headers.set('x-guest-token', token);
+    } else {
+      headers.set('cookie', 'auth_token='+input.authToken+'; ct0='+input.csrf);
+      headers.set('x-csrf-token', input.csrf);
+      headers.set('x-twitter-auth-type', 'OAuth2Session');
+      headers.set('x-twitter-active-user', 'yes');
+    }
+    const res = await fetch(url, {redirect:'manual', cache:'no-store', signal, headers});
     if (res.status === 429) return reply({error:'X 暂时限制了请求频率，请稍后再试。'},429);
-    if ([401,403].includes(res.status)) return reply({error:'X 拒绝了会话或请求。请检查会话是否还有效；也可能是网页接口不再接受此请求。'},res.status);
-    if (!res.ok) return reply({error:'X 时间线暂时不可用，未推进分页。'},502);
-    const data = await res.json() as {data?: Record<string, any>};
+    if (!guest && [401,403].includes(res.status)) return reply({code:'session_rejected', error:'X 拒绝了会话或请求。请检查会话是否还有效；也可能是网页接口不再接受此请求。'},res.status);
+    if (guest && res.status === 404) return reply({error:'找不到可读取的公开帖子，或 X 单帖接口已变更。'},404);
+    if (guest && [401,403].includes(res.status) && !res.headers.get('content-type')?.includes('json')) return reply({error:'X 拒绝了访客查询，请稍后重试。'},502);
+    if (!res.ok && !(guest && [401,403].includes(res.status))) return reply({error:'X 帖子查询暂时不可用。'},502);
+    const data = await res.json() as {data?: Record<string, any>; errors?: {message?: string}[]};
     if (single) {
       const result = data.data?.tweetResult?.result ?? data.data?.tweet_result?.result;
       const author = (result?.tweet ?? result)?.core?.user_results?.result;
-      if (author?.privacy?.protected === true || author?.legacy?.protected === true) return reply({error:'此版本仅展示公开账号。'},403);
+      if (result?.reason === 'Protected' || author?.privacy?.protected === true || author?.legacy?.protected === true) return reply({error:'此版本仅展示公开账号。'},403);
+      if (guest && (result?.reason === 'NsfwLoggedOut' || result?.reason === 'NsfwViewerHasNoStatedAge' || data.errors?.some(error => /not authorized to (?:see|view)|(?:login|log in|sign in) (?:is )?required/i.test(error.message ?? '')))) {
+        return reply({code:'login_required', error:'X 要求登录后才能查看此帖子。'},401);
+      }
+      if (!res.ok) return reply({error:'X 拒绝了访客查询，请稍后重试。'},502);
       return reply(data);
     }
     const user = data?.data?.user_result_by_screen_name?.result ?? data?.data?.user?.result;

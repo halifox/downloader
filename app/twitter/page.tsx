@@ -39,6 +39,7 @@ export default function TwitterDownloader() {
   const [selected, setSelected] = useState(new Set<string>());
   const [expandedPosts, setExpandedPosts] = useState(new Set<string>());
   const active = useRef<Target | null>(null);
+  const pendingLogin = useRef<{query: Target; cursor: string} | null>(null);
   const seen = useRef(new Set<string>());
   const target = parseTarget(value);
 
@@ -76,16 +77,30 @@ export default function TwitterDownloader() {
     }
     setSession(saved);
     setCookieOpen(false);
+    const retry = pendingLogin.current;
+    pendingLogin.current = null;
+    if (retry && saved.authToken && saved.csrf) void load(retry.query, retry.cursor, saved);
   }
 
-  async function load(query: Target, cursor = '') {
+  async function load(query: Target, cursor = '', credentials = query.kind === 'user' ? session : undefined) {
     setLoading(true);
     try {
-      const response = await fetch('/api/posts', {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({...session, ...(query.kind === 'post' ? {postId: query.id} : {username: query.username}), cursor}),
-      });
-      const data = await response.json() as {error?: string; data?: Record<string, any>};
+      const request = async (login?: Session) => {
+        const response = await fetch('/api/posts', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({...login, ...(query.kind === 'post' ? {postId: query.id} : {username: query.username}), cursor}),
+        });
+        const data = await response.json() as {code?: string; error?: string; data?: Record<string, any>};
+        return {response, data};
+      };
+      let {response, data} = await request(credentials);
+      if ((data.code === 'login_required' || data.code === 'guest_unavailable') && !credentials && session.authToken && session.csrf) {
+        ({response, data} = await request(session));
+      }
+      if (data.code === 'login_required' || data.code === 'guest_unavailable' || data.code === 'session_rejected') {
+        pendingLogin.current = {query, cursor};
+        openCookies();
+      }
       if (!response.ok) throw new Error(data.error || t("读取失败。", "Could not load results."));
       const result = query.kind === 'post'
         ? (() => {
@@ -127,7 +142,11 @@ export default function TwitterDownloader() {
     event.preventDefault();
     if (loading) return;
     if (!target) { toast.error(t("请输入 X 帖子链接、用户主页链接或用户名。", "Enter an X post URL, profile URL, or username.")); return; }
-    if (!session.authToken || !session.csrf) { openCookies(); return; }
+    if (target.kind !== 'post' && (!session.authToken || !session.csrf)) {
+      pendingLogin.current = {query: target, cursor: ''};
+      openCookies();
+      return;
+    }
     void load(target);
   }
 
@@ -252,7 +271,10 @@ export default function TwitterDownloader() {
     </div>
     <DownloaderGuide english={english} />
 
-    <Dialog open={cookieOpen} onOpenChange={setCookieOpen}>
+    <Dialog open={cookieOpen} onOpenChange={open => {
+      if (!open) pendingLogin.current = null;
+      setCookieOpen(open);
+    }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("X Cookie 设置", "X Cookie settings")}</DialogTitle>
