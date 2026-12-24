@@ -1,0 +1,106 @@
+export type Post = {id: string; text: string; date: string; author: string; videos: {url: string; poster: string}[]};
+export function cdn(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  try { const url = new URL(value); return url.protocol === 'https:' && ['video.twimg.com','pbs.twimg.com'].includes(url.hostname) ? url.href : ''; } catch { return ''; }
+}
+
+function postDate(millis: unknown, legacyDate: unknown): string {
+  const timestamp = typeof millis === 'string' && /^[0-9]+$/.test(millis) ? Number(millis) : millis;
+  if (typeof timestamp === 'number' && Number.isSafeInteger(timestamp) && timestamp > 0) {
+    const date = new Date(timestamp);
+    if (Number.isFinite(date.getTime())) return date.toISOString();
+  }
+  return typeof legacyDate === 'string' && Number.isFinite(Date.parse(legacyDate)) ? legacyDate : '';
+}
+
+function postVideos(tweet: any): Post['videos'] {
+  const groups: { keys: Set<string>; url: string; poster: string; bitrate: number }[] = [];
+  for (const source of [tweet.media_entities2, tweet.legacy?.extended_entities?.media, tweet.legacy?.entities?.media]) {
+    if (!Array.isArray(source)) continue;
+    for (const media of source) {
+      if (media?.type !== 'video' && media?.type !== 'animated_gif') continue;
+      const poster = cdn(media.media_url_https) || cdn(media.media_url) || cdn(media.url);
+      const keys = new Set<string>();
+      const id = media.id_str || media.id;
+      if (id) keys.add(`id:${id}`);
+      if (poster) {
+        const path = new URL(poster);
+        keys.add(path.origin + path.pathname);
+      }
+
+      let url = '';
+      let bitrate = -1;
+      for (const variants of [media.video_info?.variants, media.videoInfo?.variants]) {
+        if (!Array.isArray(variants)) continue;
+        for (const variant of variants) {
+          const candidate = cdn(variant?.url);
+          if (!candidate) continue;
+          const path = new URL(candidate);
+          keys.add(path.origin + path.pathname);
+          const mime = String(variant.content_type || variant.contentType || '').split(';')[0].trim().toLowerCase();
+          const extension = /\.[^/.]+$/.exec(path.pathname)?.[0].toLowerCase();
+          if (mime && mime !== 'video/mp4' && mime !== 'application/mp4') continue;
+          if (extension !== '.mp4' && (extension || !mime)) continue;
+          const rate = Number(variant.bitrate);
+          const candidateBitrate = Number.isFinite(rate) && rate > 0 ? rate : 0;
+          if (candidateBitrate > bitrate) {
+            url = candidate;
+            bitrate = candidateBitrate;
+          }
+        }
+      }
+
+      const matching = groups.filter(group => [...keys].some(key => group.keys.has(key)));
+      const first = matching[0];
+      if (!first) {
+        groups.push({keys, url, poster, bitrate});
+        continue;
+      }
+      for (const group of [{keys, url, poster, bitrate}, ...matching.slice(1)]) {
+        for (const key of group.keys) first.keys.add(key);
+        first.poster ||= group.poster;
+        if (group.bitrate > first.bitrate) {
+          first.url = group.url;
+          first.bitrate = group.bitrate;
+        }
+      }
+      for (const duplicate of matching.slice(1)) groups.splice(groups.indexOf(duplicate), 1);
+    }
+  }
+  return groups.map(({url, poster}) => ({url, poster}));
+}
+
+export function parseTimeline(payload: unknown, current: string) {
+  const data = (payload as {data?: Record<string, any>})?.data;
+  const user = data?.user_result_by_screen_name?.result ?? data?.user?.result;
+  const instructions = user?.profile_with_replies_timeline_v2?.timeline?.instructions ?? user?.timeline_v2?.timeline?.instructions;
+  if (!Array.isArray(instructions)) throw new Error('unsupported');
+  const posts = new Map<string, Post>();
+  let cursor = '';
+  let terminated = false;
+  function visit(c: any) {
+    if (!c) return;
+    if (String(c.cursorType ?? c.cursor_type).toLowerCase() === 'bottom' && typeof c.value === 'string') cursor = c.value;
+    const result = c.tweet_results?.result ?? c.tweet_result?.result;
+    const tweet = result?.tweet ?? result;
+    const id = tweet?.rest_id ?? tweet?.legacy?.id_str;
+    const legacy = tweet?.legacy;
+    const author = tweet?.core?.user_results?.result;
+    if (typeof id === 'string' && /^[0-9]+$/.test(id) && (legacy || tweet.details) && author?.privacy?.protected !== true && author?.legacy?.protected !== true) {
+      const text = [tweet.note_tweet?.note_tweet_results?.result?.text, tweet.details?.full_text, legacy?.full_text]
+        .find(value => typeof value === 'string' && value.trim()) ?? '';
+      const date = postDate(tweet.details?.created_at_ms, legacy?.created_at);
+      posts.set(id, {id, text, date, author: author?.core?.screen_name ?? author?.legacy?.screen_name ?? '', videos: postVideos(tweet)});
+    }
+    for (const child of [c.itemContent, c.item_content, c.content, c.item]) visit(child);
+    for (const item of c.items ?? []) visit(item);
+  }
+  for (const i of instructions) {
+    const kind = i.type ?? i.__typename;
+    if (kind === 'TimelineTerminateTimeline' && String(i.direction).toLowerCase() === 'bottom') terminated = true;
+    for (const entry of i.entries ?? []) visit(entry.content);
+    visit(i.entry?.content);
+    for (const item of i.moduleItems ?? i.module_items ?? []) visit(item);
+  }
+  return {posts: [...posts.values()], next: !terminated && cursor !== current ? cursor : ''};
+}
