@@ -1,43 +1,71 @@
-import { ArrowDownIcon, ArrowRightIcon, FilmIcon, LayersIcon } from 'lucide-react';
+'use client';
+
+import {ArrowRightIcon, CameraIcon, FilmIcon, PlayIcon} from 'lucide-react';
+import Link from 'next/link';
+import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
+import {buttonVariants} from '@/components/ui/button';
 
 export default function Home() {
+  const language = useDownloaderLanguage();
+  const {t} = language;
+  const platforms = [
+    {
+      name: 'X (Twitter)',
+      icon: FilmIcon,
+      description: t('查询单条帖子的 MP4 视频，或从账号时间线勾选并批量下载。', 'Find MP4 videos in a single post or select videos from an account timeline to download in bulk.'),
+      href: '/twitter',
+    },
+    {
+      name: 'Instagram',
+      icon: CameraIcon,
+      description: t('计划支持帖子图片、视频和 Reels。', 'Planned support for post photos, videos, and Reels.'),
+    },
+    {
+      name: 'TikTok',
+      icon: PlayIcon,
+      description: t('计划支持通过分享链接下载短视频。', 'Planned support for downloading short videos from share links.'),
+    },
+  ];
+
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-5 font-semibold">
-          <img src="/icon.svg" width={32} height={32} alt="" />
-          哈狸下载站
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-6 py-12 sm:py-20">
-        <section className="relative isolate overflow-hidden rounded-3xl bg-zinc-950 px-7 py-12 text-white sm:px-12 sm:py-16">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,#155e75,transparent_65%)]" />
-          <div aria-hidden="true" className="pointer-events-none absolute right-12 top-1/2 hidden size-44 -translate-y-1/2 rotate-12 place-items-center rounded-[2rem] border border-cyan-300/30 bg-cyan-300/10 text-cyan-200 lg:grid">
-            <ArrowDownIcon className="size-20" strokeWidth={1.3} />
-          </div>
-          <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">X（Twitter）下载器</h1>
-          <p className="mt-5 max-w-lg text-base leading-7 text-zinc-300 sm:text-lg">
-            粘贴公开帖子链接下载视频，或输入用户名浏览该账号的帖子并批量下载。
+    <DownloaderShell page="home" language={language}>
+      <div className="@container mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
+        <section className="rounded-3xl bg-zinc-950 bg-[radial-gradient(ellipse_at_top_right,#155e75,transparent_70%)] px-7 py-12 text-white sm:px-12 sm:py-16">
+          <h2 className="text-3xl font-semibold tracking-tight @min-[40rem]:text-5xl">
+            {t('多平台媒体下载', 'Media downloads across platforms')}
+          </h2>
+          <p className="mt-4 max-w-xl leading-7 text-zinc-300">
+            {t('选择内容所在的平台，使用帖子或分享链接查找可下载的视频和图片。', 'Choose the platform and use a post or share link to find downloadable videos and images.')}
           </p>
-          <a href="/twitter" className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-full bg-cyan-300 px-5 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-200">
-            打开下载器 <ArrowRightIcon className="size-4" aria-hidden="true" />
-          </a>
         </section>
 
-        <section aria-label="支持的下载方式" className="mt-5 grid gap-4 sm:grid-cols-2">
-          <article className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
-            <FilmIcon className="mb-4 size-5" aria-hidden="true" />
-            <h2 className="font-semibold">下载单条帖子的视频</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">复制帖子链接，查询后选择可用的 MP4 清晰度。</p>
-          </article>
-          <article className="rounded-2xl border border-border bg-card p-6 text-card-foreground">
-            <LayersIcon className="mb-4 size-5" aria-hidden="true" />
-            <h2 className="font-semibold">从账号时间线批量下载</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">粘贴主页链接或输入 @用户名，勾选想保存的帖子。</p>
-          </article>
+        <section aria-labelledby="platforms-heading" className="mt-8">
+          <h2 id="platforms-heading" className="mb-4 text-lg font-semibold">{t('选择平台', 'Choose a platform')}</h2>
+          <div className="grid gap-4 @min-[45rem]:grid-cols-3">
+            {platforms.map(({name, icon: Icon, description, href}) => (
+              <article key={name} className="flex flex-col rounded-2xl border border-border bg-card p-5 text-card-foreground">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <span className="grid size-10 place-items-center rounded-xl bg-muted">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    {href ? t('已支持', 'Available') : t('计划接入', 'Planned')}
+                  </span>
+                </div>
+                <h3 className="font-semibold">{name}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+                {href && (
+                  <div className="mt-auto pt-5">
+                    <Link href={href} className={buttonVariants({size: 'sm'})}>
+                      {t('打开下载器', 'Open downloader')} <ArrowRightIcon aria-hidden="true" />
+                    </Link>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </DownloaderShell>
   );
 }

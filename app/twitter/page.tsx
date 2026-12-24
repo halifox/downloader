@@ -12,8 +12,7 @@ import {Field, FieldGroup, FieldLabel} from '@/components/ui/field';
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from '@/components/ui/input-group';
 import {toast} from 'sonner';
 import {DownloaderGuide} from '@/components/downloader-guide';
-import {SiteHeader} from '@/components/site-header';
-import {Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider} from '@/components/ui/sidebar';
+import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
 import {ClipboardPasteIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import {parsePost, parseTimeline, type Post} from '@/lib/timeline';
 import {parseTarget, type Target} from '@/lib/x-target';
@@ -101,24 +100,10 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
 }
 
 type Translate = (chinese: string, english: string) => string;
-const twitterTitle = 'Twitter Video Downloader (X Downloader)';
 
 export default function TwitterDownloader() {
-  const [english, setEnglish] = useState(false);
-  const t: Translate = (chinese, translation) => english ? translation : chinese;
-
-  useEffect(() => {
-    try { setEnglish(localStorage.getItem('x-downloader-language') === 'en'); } catch { /* Storage is optional. */ }
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = english ? 'en' : 'zh-CN';
-  }, [english]);
-
-  function changeLanguage(next: boolean) {
-    setEnglish(next);
-    try { localStorage.setItem('x-downloader-language', next ? 'en' : 'zh-CN'); } catch { /* Storage is optional. */ }
-  }
+  const language = useDownloaderLanguage();
+  const {english, t} = language;
   const [value, setValue] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
   const [session, setSession] = useState<Session>(emptySession);
@@ -265,23 +250,7 @@ export default function TwitterDownloader() {
   const allExpanded = posts.length > 0 && posts.every(post => expandedPosts.has(post.id));
   const download = (url: string, name: string, source = name) => void downloadFiles([{url, name}], source);
 
-  return <SidebarProvider style={{'--sidebar-width': 'calc(var(--spacing) * 72)', '--header-height': 'calc(var(--spacing) * 12)'} as React.CSSProperties}>
-    <Sidebar variant="inset">
-      <SidebarHeader className="flex-row items-center gap-2 px-4 py-3 font-semibold">
-        <img src="/icon.svg" width={24} height={24} alt="" />
-        {t('哈狸下载站', 'HaliDownloader')}
-      </SidebarHeader>
-      <SidebarContent><SidebarGroup><SidebarMenu><SidebarMenuItem>
-        <SidebarMenuButton className="h-auto min-h-8" isActive render={<a href="/twitter" aria-current="page" />}>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M23 3a10.9 10.9 0 0 1-3.14 1.53 4.48 4.48 0 0 0-7.86 3v1A10.66 10.66 0 0 1 3 4s-4 9 5 13a11.64 11.64 0 0 1-7 2c9 5 20 0 20-11.5a4.5 4.5 0 0 0-.08-.83A7.72 7.72 0 0 0 23 3Z" />
-          </svg>
-          <span className="whitespace-normal" lang="en">{twitterTitle}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem></SidebarMenu></SidebarGroup></SidebarContent>
-    </Sidebar>
-    <SidebarInset className="min-w-0">
-      <SiteHeader title={twitterTitle} english={english} onLanguageChange={changeLanguage} />
+  return <DownloaderShell page="twitter" language={language}>
       <div className="@container/main flex flex-1 flex-col">
       <div className="mx-auto grid w-full max-w-7xl items-start gap-4 px-4 py-4 md:gap-6 md:py-6 lg:px-6 @min-[56rem]/main:grid-cols-[minmax(0,1fr)_20rem]">
     <div className="flex min-w-0 flex-col gap-4">
@@ -400,6 +369,5 @@ export default function TwitterDownloader() {
 
       </div>
       </div>
-    </SidebarInset>
-  </SidebarProvider>;
+  </DownloaderShell>;
 }

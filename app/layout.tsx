@@ -10,7 +10,7 @@ const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: '哈狸下载站',
-  description: '私有 X 帖子时间线浏览器',
+  description: '多平台媒体下载工具，目前支持 X（Twitter）帖子视频查询和下载。',
   robots: {index: false, follow: false},
   icons: {icon: {url: '/icon.svg', type: 'image/svg+xml'}},
 };
