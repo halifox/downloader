@@ -14,7 +14,7 @@ import {DownloaderGuide} from '@/components/downloader-guide';
 import {SiteHeader} from '@/components/site-header';
 import {Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider} from '@/components/ui/sidebar';
 import {ChevronDownIcon, ChevronUpIcon, ClipboardPasteIcon, DownloadIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
-import type {Post} from '@/lib/timeline';
+import {parsePost, parseTimeline, type Post} from '@/lib/timeline';
 import {parseTarget, type Target} from '@/lib/x-target';
 import {playbackUrl} from '@/lib/x-playback';
 
@@ -171,17 +171,24 @@ export default function Home() {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({...session, ...(query.kind === 'post' ? {postId: query.id} : {username: query.username}), cursor}),
       });
-      const data = await response.json() as {error?: string; posts?: Post[]; next?: string};
+      const data = await response.json() as {error?: string; data?: Record<string, any>};
       if (!response.ok) throw new Error(data.error || t("读取失败。", "Could not load results."));
+      const result = query.kind === 'post'
+        ? (() => {
+          const post = parsePost(data.data?.tweetResult?.result ?? data.data?.tweet_result?.result);
+          if (!post || post.id !== query.id) throw new Error(t('找不到可读取的公开帖子。', 'Could not find a readable public post.'));
+          return {posts: [post], next: ''};
+        })()
+        : parseTimeline(data, cursor);
       if (!cursor) {
         active.current = query;
         seen.current.clear();
         setMode(query.kind);
         setSelected(new Set());
       }
-      setPosts(previous => [...new Map([...(cursor ? previous : []), ...(data.posts ?? [])].map(post => [post.id, post])).values()]);
+      setPosts(previous => [...new Map([...(cursor ? previous : []), ...result.posts].map(post => [post.id, post])).values()]);
       if (cursor) seen.current.add(cursor);
-      const nextCursor = data.next ?? '';
+      const nextCursor = result.next;
       setNext(seen.current.has(nextCursor) ? '' : nextCursor);
       setDone(true);
     } catch (reason) {

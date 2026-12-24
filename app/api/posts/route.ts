@@ -1,5 +1,3 @@
-import { parsePost, parseTimeline } from '../../../lib/timeline.ts';
-
 const bearer = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 function reply(body: object, status = 200) {
   return Response.json(body, {status, headers: {'Cache-Control':'private, no-store'}});
@@ -36,11 +34,13 @@ export async function POST(req: Request) {
     if (!res.ok) return reply({error:'X 时间线暂时不可用，未推进分页。'},502);
     const data = await res.json() as {data?: Record<string, any>};
     if (single) {
-      const post = parsePost(data.data?.tweetResult?.result ?? data.data?.tweet_result?.result);
-      return post?.id === postId ? reply({posts:[post], next:''}) : reply({error:'找不到可读取的公开帖子。'},404);
+      const result = data.data?.tweetResult?.result ?? data.data?.tweet_result?.result;
+      const author = (result?.tweet ?? result)?.core?.user_results?.result;
+      if (author?.privacy?.protected === true || author?.legacy?.protected === true) return reply({error:'此版本仅展示公开账号。'},403);
+      return reply(data);
     }
     const user = data?.data?.user_result_by_screen_name?.result ?? data?.data?.user?.result;
     if (user?.privacy?.protected === true || user?.legacy?.protected === true) return reply({error:'此版本仅展示公开账号。'},403);
-    return reply(parseTimeline(data,cursor));
+    return reply(data);
   } catch { return reply({error:'无法读取 X 的帖子数据，可能是请求超时或接口已变更。'},502); }
 }
