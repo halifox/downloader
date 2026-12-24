@@ -1,5 +1,5 @@
 {
-  "name": "x_downloader",
+  "name": "media-downloader",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.30.1",

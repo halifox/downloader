@@ -1,4 +1,4 @@
-# x_downloader
+# Media Downloader
 
 私有 X 帖子浏览器，基于 vinext、Cloudflare Workers、shadcn/ui 和 pnpm。
 

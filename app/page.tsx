@@ -76,7 +76,7 @@ export default function Home(){
  }
  return <SidebarProvider>
   <Sidebar variant="inset">
-   <SidebarHeader className="px-4 py-3 font-semibold">x_downloader</SidebarHeader>
+   <SidebarHeader className="px-4 py-3 font-semibold">Media Downloader</SidebarHeader>
   </Sidebar>
   <SidebarInset>
    <header className="flex h-12 items-center gap-2 border-b px-4">
@@ -84,7 +84,7 @@ export default function Home(){
     <span className="text-sm font-medium">X 时间线</span>
    </header>
    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-10">
-  <header className="flex flex-col gap-3"><div><Badge variant="outline">X 时间线浏览器</Badge></div><h1 className="text-4xl font-semibold tracking-tight">x_downloader</h1><p className="text-muted-foreground">按用户名逐页查看帖子和附带视频。</p></header>
+  <header className="flex flex-col gap-3"><div><Badge variant="outline">X 时间线浏览器</Badge></div><h1 className="text-4xl font-semibold tracking-tight">Media Downloader</h1><p className="text-muted-foreground">按用户名逐页查看帖子和附带视频。</p></header>
   <Card><CardHeader><CardTitle>读取用户时间线</CardTitle><CardDescription>仅在自己的本地或私有部署使用。会话值保存在当前标签页，刷新后自动恢复。清空输入框可移除保存的值。</CardDescription></CardHeader>
   <CardContent className="flex flex-col gap-4">
    <details className="text-sm"><summary className="cursor-pointer font-medium">如何找到 X Cookie？</summary><ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-muted-foreground"><li>在桌面浏览器登录 x.com。</li><li>打开开发者工具 → Application（应用）→ Storage → Cookies → https://x.com。</li><li>分别复制 auth_token 和 ct0 的 Value，填到对应输入框。不要贴到聊天、截图或公开网页。</li></ol></details>
