@@ -1,3 +1,9 @@
+import {isXPhoto} from '../../../lib/timeline.ts';
+
+const imageExtensions = new Map([
+  ['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'], ['image/gif', 'gif'], ['image/avif', 'avif'],
+]);
+
 function isXMedia(url: URL) {
   return url.hostname === 'video.twimg.com' && /^\/(?:ext_tw_video|amplify_video|tweet_video)\/.+\.mp4$/i.test(url.pathname);
 }
@@ -56,19 +62,21 @@ export async function POST(request: Request) {
   catch { return error('请求过长或无法读取。', 400); }
   if (form.get('platform') !== 'x') return error('不支持该平台。', 400);
   const media = https(form.get('url')?.trim() ?? '');
-  if (!media || !isXMedia(media)) return error('请输入 X 的 MP4 视频链接。', 400);
+  if (!media || (!isXMedia(media) && !isXPhoto(media))) return error('请输入 X 的图片或 MP4 视频链接。', 400);
   media.hash = '';
 
   try {
-    const file = await get(media, isXMedia, request.signal);
+    const photo = isXPhoto(media);
+    const file = await get(media, photo ? isXPhoto : isXMedia, request.signal);
     const type = file?.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-    if (file?.status !== 200 || !file.body || type !== 'video/mp4') {
+    const extension = photo ? imageExtensions.get(type ?? '') : type === 'video/mp4' ? 'mp4' : undefined;
+    if (file?.status !== 200 || !file.body || !type || !extension) {
       await file?.body?.cancel();
-      return error('没有找到可直接下载的 MP4 视频文件。', 422);
+      return error('没有找到可直接下载的媒体文件。', 422);
     }
     return new Response(file.body, { headers: {
-      'Content-Type': 'video/mp4',
-      'Content-Disposition': 'attachment; filename="x-video.mp4"',
+      'Content-Type': type,
+      'Content-Disposition': 'attachment; filename="x-' + (photo ? 'photo' : 'video') + '.' + extension + '"',
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     } });

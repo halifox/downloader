@@ -1,5 +1,5 @@
 export type VideoVariant = {url: string; bitrate: number; quality: string};
-export type Post = {id: string; text: string; date: string; author: string; displayName?: string; avatar?: string; videos: {url: string; poster: string; variants: VideoVariant[]}[]};
+export type Post = {id: string; text: string; date: string; author: string; displayName?: string; avatar?: string; photos?: {url: string; alt: string}[]; videos: {url: string; poster: string; variants: VideoVariant[]}[]};
 export function cdn(value: unknown): string {
   if (typeof value !== 'string') return '';
   try { const url = new URL(value); return url.protocol === 'https:' && ['video.twimg.com','pbs.twimg.com'].includes(url.hostname) ? url.href : ''; } catch { return ''; }
@@ -12,6 +12,38 @@ function postDate(millis: unknown, legacyDate: unknown): string {
     if (Number.isFinite(date.getTime())) return date.toISOString();
   }
   return typeof legacyDate === 'string' && Number.isFinite(Date.parse(legacyDate)) ? legacyDate : '';
+}
+
+export function isXPhoto(url: URL) {
+  return url.hostname === 'pbs.twimg.com' && /^\/media\/[\w-]+(?:\.(?:jpe?g|png|webp|gif|avif))?$/i.test(url.pathname);
+}
+
+function postPhotos(tweet: any): NonNullable<Post['photos']> {
+  const photos = new Map<string, {url: string; alt: string}>();
+  for (const source of [tweet.media_entities2, tweet.legacy?.extended_entities?.media, tweet.legacy?.entities?.media]) {
+    if (!Array.isArray(source)) continue;
+    for (const media of source) {
+      if (media?.type !== 'photo') continue;
+      const address = cdn(media.media_url_https) || cdn(media.media_url) || cdn(media.url);
+      if (!address) continue;
+      const url = new URL(address);
+      if (!isXPhoto(url) || url.username || url.password || url.port) continue;
+      const suffix = /\.(\w+)$/.exec(url.pathname)?.[1];
+      const key = suffix ? url.pathname.slice(0, -suffix.length - 1) : url.pathname;
+      const format = url.searchParams.get('format') ?? suffix;
+      url.pathname = format ? key : url.pathname;
+      url.search = '';
+      url.hash = '';
+      if (format) url.searchParams.set('format', format);
+      url.searchParams.set('name', 'orig');
+      const alt = media.ext_alt_text ?? media.alt_text;
+      const existing = photos.get(key);
+      if (!existing || (!existing.alt && typeof alt === 'string')) {
+        photos.set(key, {url: existing?.url ?? url.href, alt: typeof alt === 'string' ? alt : ''});
+      }
+    }
+  }
+  return [...photos.values()];
 }
 
 function postVideos(tweet: any): Post['videos'] {
@@ -84,11 +116,13 @@ export function parsePost(result: any): Post | undefined {
   const date = postDate(tweet.details?.created_at_ms, legacy?.created_at);
   const displayName = author?.core?.name ?? author?.legacy?.name;
   const avatar = cdn(author?.avatar?.image_url ?? author?.legacy?.profile_image_url_https);
+  const photos = postPhotos(tweet);
   return {
     id, text, date,
     author: author?.core?.screen_name ?? author?.legacy?.screen_name ?? '',
     ...(typeof displayName === 'string' && displayName ? {displayName} : {}),
     ...(avatar ? {avatar} : {}),
+    ...(photos.length ? {photos} : {}),
     videos: postVideos(tweet),
   };
 }

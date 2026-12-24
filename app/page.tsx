@@ -29,8 +29,9 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
   download: (url: string, name: string, source: string) => void; busy: boolean; preparing: boolean;
   expanded: boolean; onExpandedChange: (open: boolean) => void;
 }) {
+  const photos = post.photos ?? [];
   return <li className="flex items-start gap-3 py-3">
-    <Checkbox className="mt-2" checked={checked} disabled={!post.videos.some(video => video.url)}
+    <Checkbox className="mt-2" checked={checked} disabled={!photos.length && !post.videos.some(video => video.url)}
       aria-label={t('选择帖子 ', 'Select post ') + post.id} onCheckedChange={onCheckedChange} />
     <Avatar>
       {post.avatar && <AvatarImage src={post.avatar} alt="" />}
@@ -45,7 +46,7 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
         <DropdownMenu>
-          <DropdownMenuTrigger disabled={busy || !post.videos.some(video => video.variants.length)}
+          <DropdownMenuTrigger disabled={busy || (!photos.length && !post.videos.some(video => video.variants.length))}
             render={<Button type="button" size="sm" aria-busy={preparing} />}>
             {preparing ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中…', 'Preparing…')}</> : t('下载', 'Download')}
           </DropdownMenuTrigger>
@@ -57,6 +58,12 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
                 {variant.quality}
               </DropdownMenuItem>)}
             </DropdownMenuGroup>)}
+            {photos.length > 0 && <DropdownMenuGroup>
+              {photos.map((photo, index) => <DropdownMenuItem key={photo.url}
+                onClick={() => download(photo.url, 'x-' + post.id + '-photo-' + (index + 1), post.id)}>
+                {t('图片', 'Photo')} {index + 1}
+              </DropdownMenuItem>)}
+            </DropdownMenuGroup>}
           </DropdownMenuContent>
         </DropdownMenu>
         </div>
@@ -70,6 +77,14 @@ function PostListItem({post, checked, onCheckedChange, english, t, download, bus
           {expanded ? t('收起', 'Show less') : t('展开', 'Show more')}
         </CollapsibleTrigger>
       </div>
+          {expanded && photos.length > 0 && <div className="mt-3 flex gap-3 overflow-x-auto">
+            {photos.map((photo, index) => <div key={photo.url} className={photos.length === 1 ? 'w-full' : 'w-64 max-w-full shrink-0'}>
+              <div className="relative aspect-video max-h-80 overflow-hidden rounded-lg bg-muted">
+                <img src={photo.url} loading="lazy" decoding="async" alt={photo.alt || t('帖子图片 ', 'Post photo ') + (index + 1)}
+                  className="absolute inset-0 size-full object-contain" />
+              </div>
+            </div>)}
+          </div>}
           {expanded && post.videos.length > 0 && <div className="mt-3 flex gap-3 overflow-x-auto">
             {post.videos.map((video, index) => <div key={index} className={post.videos.length === 1 ? 'w-full' : 'w-64 max-w-full shrink-0'}>
               <div className="relative aspect-video max-h-80 overflow-hidden rounded-lg bg-muted">
@@ -229,7 +244,8 @@ export default function Home() {
         const objectUrl = URL.createObjectURL(await response.blob());
         const link = document.createElement('a');
         link.href = objectUrl;
-        link.download = name;
+        const extension = response.headers.get('content-disposition')?.match(/\.(jpg|png|webp|gif|avif)"$/i)?.[1];
+        link.download = extension ? name + '.' + extension : name;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -243,10 +259,14 @@ export default function Home() {
   }
 
   function downloadPosts(items: Post[]) {
-    void downloadFiles(items.flatMap(post => post.videos.flatMap((video, index) => video.url ? [{url: video.url, name: 'x-' + post.id + '-' + (index + 1) + '.mp4'}] : [])), 'batch');
+    const files = items.flatMap(post => [
+      ...post.videos.flatMap((video, index) => video.url ? [{url: video.url, name: 'x-' + post.id + '-' + (index + 1) + '.mp4'}] : []),
+      ...(post.photos ?? []).map((photo, index) => ({url: photo.url, name: 'x-' + post.id + '-photo-' + (index + 1)})),
+    ]);
+    void downloadFiles(files, 'batch');
   }
 
-  const available = posts.filter(post => post.videos.some(video => video.url));
+  const available = posts.filter(post => post.photos?.length || post.videos.some(video => video.url));
   const allExpanded = posts.length > 0 && posts.every(post => expandedPosts.has(post.id));
   const download = (url: string, name: string, source = name) => void downloadFiles([{url, name}], source);
 
@@ -339,7 +359,7 @@ export default function Home() {
       </CardContent>
       <CardFooter className="min-h-16">
         {next ? <Button variant="outline" className="w-28" disabled={loading} onClick={() => { if (active.current) void load(active.current, next); }}>{loading ? t("正在读取…", "Loading…") : t("加载更多", "Load more")}</Button>
-          : <p className="text-sm text-muted-foreground">{t("已到达 X 当前接口可返回的末尾。", "No more posts returned by X.")}</p>}
+          : <p className="text-sm text-muted-foreground">{t("帖子已经全部加载完毕", "All posts have been loaded.")}</p>}
       </CardFooter>
     </Card>}
     </div>
