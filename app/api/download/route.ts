@@ -61,6 +61,17 @@ export async function POST(request: Request) {
   let form: URLSearchParams;
   try { form = new URLSearchParams(await boundedText(request, 8192)); }
   catch { return error('请求过长或无法读取。', 400); }
+  return download(request, form);
+}
+
+export function GET(request: Request) {
+  const form = new URL(request.url).searchParams;
+  if (form.get('platform') !== 'instagram') return error('不支持该平台。', 400);
+  if (form.toString().length > 8192) return error('请求过长。', 400);
+  return download(request, form);
+}
+
+async function download(request: Request, form: URLSearchParams) {
   const platform = form.get('platform');
   if (platform !== 'x' && platform !== 'instagram') return error('不支持该平台。', 400);
   const media = https(form.get('url')?.trim() ?? '');
@@ -77,9 +88,14 @@ export async function POST(request: Request) {
       await file?.body?.cancel();
       return error('没有找到可直接下载的媒体文件。', 422);
     }
+    const requestedName = platform === 'instagram' ? form.get('name') : null;
+    const filename = requestedName && /^[A-Za-z0-9_-]{1,100}\.mp4$/.test(requestedName)
+      ? requestedName : platform + '-' + (photo ? 'photo' : 'video') + '.' + extension;
+    const length = file.headers.get('content-length');
     return new Response(file.body, { headers: {
       'Content-Type': type,
-      'Content-Disposition': 'attachment; filename="' + platform + '-' + (photo ? 'photo' : 'video') + '.' + extension + '"',
+      'Content-Disposition': 'attachment; filename="' + filename + '"',
+      ...(length && !file.headers.has('content-encoding') ? {'Content-Length': length} : {}),
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     } });

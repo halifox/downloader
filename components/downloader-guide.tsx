@@ -53,7 +53,7 @@ export function DownloaderGuide({english}: {english: boolean}) {
   </aside>;
 }
 
-function FaqItem({title, children}: {title: string; children: React.ReactNode}) {
+export function FaqItem({title, children}: {title: string; children: React.ReactNode}) {
   return <Collapsible>
     <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm py-2 text-left font-medium focus-visible:outline-ring">
       {title}

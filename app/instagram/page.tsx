@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {ClipboardPasteIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import {toast} from 'sonner';
 import {DownloaderShell, useDownloaderLanguage} from '@/components/downloader-shell';
+import {InstagramGuide} from '@/components/instagram-guide';
 import {PostListItem} from '@/components/post-list-item';
 import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
@@ -139,24 +140,17 @@ export default function InstagramDownloader() {
   async function download(files: {url: string; name: string}[], batch = false) {
     if (downloading.current || querying.current || !files.length) return;
     downloading.current = true;
-    let failed = false;
     try {
       for (const [index, file] of files.entries()) {
         setProgress({batch, current: index + 1, total: files.length});
-        try {
-          const response = await fetch('/api/download', {method: 'POST', body: new URLSearchParams({platform: 'instagram', url: file.url})});
-          if (!response.ok) throw new Error('Download failed');
-          const url = URL.createObjectURL(await response.blob());
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = file.name;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 30_000);
-        } catch { failed = true; }
+        const link = document.createElement('a');
+        link.href = '/api/download?' + new URLSearchParams({platform: 'instagram', url: file.url, name: file.name});
+        link.download = file.name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        if (index + 1 < files.length) await new Promise(resolve => setTimeout(resolve, 250));
       }
-      if (failed) toast.error(t('有视频下载失败，请重新查询并重试。', 'A video failed to download. Look up the post and try again.'));
     } finally {
       downloading.current = false;
       setProgress(undefined);
@@ -203,12 +197,7 @@ export default function InstagramDownloader() {
             </ul></CardContent>
           </Card>}
         </div>
-        <aside>
-          <Card size="sm">
-            <CardHeader><CardTitle>{t('支持的链接', 'Supported links')}</CardTitle></CardHeader>
-            <CardContent>{t('先在 Cookie 设置中填写 Instagram sessionid，再查询该账号有权查看的 Reel 或视频帖子。轮播视频可逐个或批量保存为 MP4。', 'Set your Instagram sessionid in Cookie settings, then look up a Reel or video post that your account can view. Save carousel videos individually or in a batch as MP4.')}</CardContent>
-          </Card>
-        </aside>
+        <InstagramGuide english={english} />
       </div>
     </div>
     <Dialog open={cookieOpen} onOpenChange={setCookieOpen}>

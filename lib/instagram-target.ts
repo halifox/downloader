@@ -1,4 +1,4 @@
-export const instagramPostPath = /^\/(p|reel)\/([A-Za-z0-9_-]{1,64})\/?$/;
+export const instagramPostPath = /^\/(p|reels?)\/([A-Za-z0-9_-]{1,64})\/?$/;
 
 export function instagramTarget(value: string) {
   try {
@@ -6,7 +6,7 @@ export function instagramTarget(value: string) {
     if (url.protocol !== 'https:' || url.username || url.password || url.port ||
       !['instagram.com', 'www.instagram.com'].includes(url.hostname)) return;
     const match = instagramPostPath.exec(url.pathname);
-    if (match) return {kind: match[1], id: match[2]};
+    if (match) return {kind: match[1] === 'p' ? 'p' : 'reel', id: match[2]};
   } catch { /* Invalid URL. */ }
 }
 
