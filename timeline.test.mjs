@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
-import {parseTimeline} from './lib/timeline.ts';
-const tweet={rest_id:'1234',legacy:{full_text:'hello',extended_entities:{media:[{type:'video',video_info:{variants:[{content_type:'video/mp4',url:'https://video.twimg.com/video.mp4'}]}}]}}};
+import {parsePost, parseTimeline} from './lib/timeline.ts';
+const tweet={rest_id:'1234',core:{user_results:{result:{rest_id:'10',core:{screen_name:'example'}}}},legacy:{full_text:'hello',extended_entities:{media:[{type:'video',video_info:{variants:[{content_type:'video/mp4',url:'https://video.twimg.com/video.mp4'}]}}]}}};
 const instructions=[{entries:[{content:{itemContent:{tweet_results:{result:tweet}}}},{content:{cursorType:'Bottom',value:'next'}}]}];
 const data={data:{user:{result:{timeline_v2:{timeline:{instructions}}}}}};
-assert.equal(parseTimeline(data,'').posts[0].videos[0].url,'https://video.twimg.com/video.mp4');
-assert.equal(parseTimeline(data,'').next,'next');
-assert.equal(parseTimeline(data,'next').next,'');
+assert.equal(parseTimeline(data,'','example').posts[0].videos[0].url,'https://video.twimg.com/video.mp4');
+assert.equal(parseTimeline(data,'','example').next,'next');
+assert.equal(parseTimeline(data,'next','example').next,'');
 const relay={data:{user_result_by_screen_name:{result:{profile_with_replies_timeline_v2:{timeline:{instructions:[
   {entries:[{content:{content:{tweet_results:{result:tweet}}}},{content:{cursor_type:'Bottom',value:'older'}}]},
   {module_items:[{item:{item:{content:{tweet_results:{result:{...tweet,rest_id:'5678'}}}}}}]},
 ]}}}}}};
-assert.deepEqual(parseTimeline(relay,'').posts.map(p=>p.id),['1234','5678']);
-assert.equal(parseTimeline(relay,'').next,'older');
+assert.deepEqual(parseTimeline(relay,'','EXAMPLE').posts.map(p=>p.id),['1234','5678']);
+assert.equal(parseTimeline(relay,'','EXAMPLE').next,'older');
+const other = {rest_id:'9000', legacy:{full_text:'Conversation context', user_id_str:'20'}};
+const mixed = {data:{user:{result:{rest_id:'10',timeline_v2:{timeline:{instructions:[
+  {moduleItems:[{item:{tweet_results:{result:other}}},{item:{tweet_results:{result:tweet}}}]},
+  {entries:[{content:{cursorType:'Bottom',value:'next'}}]},
+]}}}}}};
+assert.deepEqual(parseTimeline(mixed,'','example').posts.map(post => post.id), ['1234']);
+assert.equal(parseTimeline(mixed,'','example').next,'next');
 
-function parsePost(tweet) {
-  const instructions = [{entries: [{content: {tweet_results: {result: tweet}}}]}];
-  return parseTimeline({data: {user: {result: {timeline_v2: {timeline: {instructions}}}}}}, '').posts[0];
-}
+
 
 const legacyDate = 'Wed Jan 01 00:00:00 +0000 2025';
 const poster = 'https://pbs.twimg.com/example.jpg';
@@ -60,5 +64,5 @@ assert.deepEqual(merged.videos, [{url: 'https://video.twimg.com/better.mp4', pos
 assert.equal(parsePost({rest_id: '2002', legacy: {entities: {media: [legacyMedia]}}}).videos[0].url, 'https://video.twimg.com/better.mp4');
 assert.deepEqual(parsePost({...modern, media_entities2: [{...modernMedia, videoInfo: {variants: [modernMedia.videoInfo.variants[0]]}}]}).videos, [{url: '', poster, variants: []}]);
 
-assert.throws(()=>parseTimeline({},''));
+assert.throws(()=>parseTimeline({},'','example'));
 console.log('Timeline fixture passed');

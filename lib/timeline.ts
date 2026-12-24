@@ -93,7 +93,7 @@ export function parsePost(result: any): Post | undefined {
   };
 }
 
-export function parseTimeline(payload: unknown, current: string) {
+export function parseTimeline(payload: unknown, current: string, username: string) {
   const data = (payload as {data?: Record<string, any>})?.data;
   const user = data?.user_result_by_screen_name?.result ?? data?.user?.result;
   const instructions = user?.profile_with_replies_timeline_v2?.timeline?.instructions ?? user?.timeline_v2?.timeline?.instructions;
@@ -106,7 +106,13 @@ export function parseTimeline(payload: unknown, current: string) {
     if (String(c.cursorType ?? c.cursor_type).toLowerCase() === 'bottom' && typeof c.value === 'string') cursor = c.value;
     const result = c.tweet_results?.result ?? c.tweet_result?.result;
     const post = parsePost(result);
-    if (post) posts.set(post.id, post);
+    const tweet = result?.tweet ?? result;
+    const targetId = user?.rest_id ?? user?.legacy?.id_str;
+    const authorId = tweet?.core?.user_results?.result?.rest_id ?? tweet?.legacy?.user_id_str;
+    const matches = targetId && authorId
+      ? targetId === authorId
+      : post?.author.toLowerCase() === username.toLowerCase();
+    if (post && matches) posts.set(post.id, post);
     for (const child of [c.itemContent, c.item_content, c.content, c.item]) visit(child);
     for (const item of c.items ?? []) visit(item);
   }

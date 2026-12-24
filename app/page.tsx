@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {Button} from '@/components/ui/button';
+import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from '@/components/ui/card';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible';
@@ -13,7 +14,7 @@ import {Alert, AlertDescription} from '@/components/ui/alert';
 import {DownloaderGuide} from '@/components/downloader-guide';
 import {SiteHeader} from '@/components/site-header';
 import {Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider} from '@/components/ui/sidebar';
-import {ChevronDownIcon, ChevronUpIcon, ClipboardPasteIcon, DownloadIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
+import {ClipboardPasteIcon, DownloadIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import {parsePost, parseTimeline, type Post} from '@/lib/timeline';
 import {parseTarget, type Target} from '@/lib/x-target';
 import {playbackUrl} from '@/lib/x-playback';
@@ -23,8 +24,9 @@ const emptySession = {authToken: '', csrf: ''};
 const storagePrefix = 'x_downloader:session:';
 const cookieStorageKey = 'x_downloader:cookies';
 
-function PostListItem({post, checked, onCheckedChange, english, t}: {
+function PostListItem({post, checked, onCheckedChange, english, t, download, busy, preparing}: {
   post: Post; checked: boolean; onCheckedChange: (checked: boolean) => void; english: boolean; t: Translate;
+  download: (url: string, name: string, source: string) => void; busy: boolean; preparing: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   return <li className="flex items-start gap-3 py-3">
@@ -35,19 +37,39 @@ function PostListItem({post, checked, onCheckedChange, english, t}: {
       <AvatarFallback>{(post.displayName || post.author || 'X').slice(0, 1).toUpperCase()}</AvatarFallback>
     </Avatar>
     <Collapsible open={expanded} onOpenChange={setExpanded} className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-baseline gap-x-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="font-medium">{post.displayName || post.author || t('帖子', 'Post')}</span>
         {post.author && <span className="text-muted-foreground">@{post.author}</span>}
         {post.date && <time dateTime={new Date(post.date).toISOString()} className="text-muted-foreground">{new Date(post.date).toLocaleString(english ? 'en' : 'zh-CN')}</time>}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger disabled={busy || !post.videos.some(video => video.variants.length)}
+            render={<Button type="button" size="sm" aria-busy={preparing} />}>
+            {preparing ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中…', 'Preparing…')}</> : t('下载', 'Download')}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {post.videos.map((video, index) => video.variants.length > 0 && <DropdownMenuGroup key={index}>
+              {post.videos.length > 1 && <DropdownMenuLabel>{t('视频', 'Video')} {index + 1}</DropdownMenuLabel>}
+              {video.variants.map((variant, qualityIndex) => <DropdownMenuItem key={variant.url}
+                onClick={() => download(variant.url, 'x-' + post.id + '-' + (index + 1) + '-' + (qualityIndex + 1) + '.mp4', post.id)}>
+                {variant.quality}
+              </DropdownMenuItem>)}
+            </DropdownMenuGroup>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        </div>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2">
-        {!expanded && <p className="col-start-1 row-start-1 truncate">{post.text}</p>}
-        <CollapsibleTrigger render={<Button type="button" size="xs" variant="outline" className="relative z-10 col-start-2 row-start-1 w-24 cursor-pointer" />}>
+      <div className={expanded ? 'block' : 'flex items-baseline gap-2'}>
+        {!expanded && <p className="min-w-0 truncate">{post.text}</p>}
+        <CollapsibleContent>
+          <p className="whitespace-pre-wrap wrap-anywhere">{post.text}</p>
+        </CollapsibleContent>
+        <CollapsibleTrigger render={<Button type="button" size="sm" variant="link" className="h-auto shrink-0 cursor-pointer p-0 text-sidebar-primary" />}>
           {expanded ? t('收起', 'Show less') : t('展开', 'Show more')}
-          {expanded ? <ChevronUpIcon data-icon="inline-end" aria-hidden="true" /> : <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />}
         </CollapsibleTrigger>
-        <CollapsibleContent className="col-span-full col-start-1 row-start-1">
-          <p className="whitespace-pre-wrap wrap-anywhere pr-26">{post.text}</p>
+      </div>
           {expanded && post.videos.length > 0 && <div className="mt-3 flex gap-3 overflow-x-auto">
             {post.videos.map((video, index) => <div key={index} className={post.videos.length === 1 ? 'w-full' : 'w-64 max-w-full shrink-0'}>
               <div className="relative aspect-video max-h-80 overflow-hidden rounded-lg bg-muted">
@@ -57,8 +79,6 @@ function PostListItem({post, checked, onCheckedChange, english, t}: {
               </div>
             </div>)}
           </div>}
-        </CollapsibleContent>
-      </div>
     </Collapsible>
   </li>;
 }
@@ -179,7 +199,7 @@ export default function Home() {
           if (!post || post.id !== query.id) throw new Error(t('找不到可读取的公开帖子。', 'Could not find a readable public post.'));
           return {posts: [post], next: ''};
         })()
-        : parseTimeline(data, cursor);
+        : parseTimeline(data, cursor, query.username);
       if (!cursor) {
         active.current = query;
         seen.current.clear();
@@ -300,13 +320,13 @@ export default function Home() {
     {mode === 'user' && <>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>{t('帖子', 'Posts')}</CardTitle>
-          <label className="flex items-center gap-2">
-            <Checkbox disabled={!available.length} checked={available.length > 0 && selected.size === available.length}
+          <div className="flex items-center gap-2">
+            <Checkbox aria-label={t('全选可下载帖子', 'Select all downloadable posts')}
+              disabled={!available.length} checked={available.length > 0 && selected.size === available.length}
               indeterminate={selected.size > 0 && selected.size < available.length}
               onCheckedChange={checked => setSelected(new Set(checked ? available.map(post => post.id) : []))} />
-            {t('全选可下载帖子', 'Select all downloadable posts')}
-          </label>
+            <CardTitle>{t('帖子', 'Posts')}</CardTitle>
+          </div>
           <Button type="button" size="sm" className="w-44" disabled={busy || selected.size === 0} aria-busy={progress?.source === 'batch'}
             onClick={() => downloadPosts(available.filter(post => selected.has(post.id)))}>
             {progress?.source === 'batch' ? <><LoaderCircleIcon className="animate-spin" aria-hidden="true" />{t('准备中', 'Preparing')} {progress.current} / {progress.total}</> : selected.size > 0
@@ -318,6 +338,7 @@ export default function Home() {
       <CardContent>
         <ul className="divide-y divide-border">
           {posts.map(post => <PostListItem key={post.id} post={post} checked={selected.has(post.id)} english={english} t={t}
+            download={download} busy={busy} preparing={progress?.source === post.id}
             onCheckedChange={checked => setSelected(previous => {
               const updated = new Set(previous);
               if (checked) updated.add(post.id);
