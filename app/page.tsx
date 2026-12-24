@@ -6,8 +6,10 @@ import {Field,FieldGroup,FieldLabel} from '@/components/ui/field';
 import {Input} from '@/components/ui/input';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
-import {Sidebar,SidebarHeader,SidebarInset,SidebarProvider,SidebarTrigger} from '@/components/ui/sidebar';
+import {Sidebar,SidebarContent,SidebarGroup,SidebarHeader,SidebarInset,SidebarMenu,SidebarMenuBadge,SidebarMenuButton,SidebarMenuItem,SidebarProvider,SidebarTrigger} from '@/components/ui/sidebar';
 import type {Post} from '@/lib/timeline';
+
+const upcomingDownloaders = ['Instagram 下载器', 'TikTok 视频下载器', 'Facebook 下载器'];
 
 function CookieField({id, name, label, disabled}: {
  id: string;
@@ -77,6 +79,21 @@ export default function Home(){
  return <SidebarProvider>
   <Sidebar variant="inset">
    <SidebarHeader className="px-4 py-3 font-semibold">Media Downloader</SidebarHeader>
+   <SidebarContent>
+    <SidebarGroup>
+     <nav aria-label="平台下载器">
+      <SidebarMenu>
+       <SidebarMenuItem>
+        <SidebarMenuButton isActive render={<a href="/" aria-current="page" />}>X 下载器</SidebarMenuButton>
+       </SidebarMenuItem>
+       {upcomingDownloaders.map(label => <SidebarMenuItem key={label}>
+        <SidebarMenuButton type="button" disabled className="pr-12">{label}</SidebarMenuButton>
+        <SidebarMenuBadge>待开放</SidebarMenuBadge>
+       </SidebarMenuItem>)}
+      </SidebarMenu>
+     </nav>
+    </SidebarGroup>
+   </SidebarContent>
   </Sidebar>
   <SidebarInset>
    <header className="flex h-12 items-center gap-2 border-b px-4">
