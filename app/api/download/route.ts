@@ -1,4 +1,5 @@
 import {isXPhoto} from '../../../lib/timeline.ts';
+import {isInstagramMedia} from '../../../lib/instagram-target.ts';
 
 const imageExtensions = new Map([
   ['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'], ['image/gif', 'gif'], ['image/avif', 'avif'],
@@ -60,14 +61,16 @@ export async function POST(request: Request) {
   let form: URLSearchParams;
   try { form = new URLSearchParams(await boundedText(request, 8192)); }
   catch { return error('请求过长或无法读取。', 400); }
-  if (form.get('platform') !== 'x') return error('不支持该平台。', 400);
+  const platform = form.get('platform');
+  if (platform !== 'x' && platform !== 'instagram') return error('不支持该平台。', 400);
   const media = https(form.get('url')?.trim() ?? '');
-  if (!media || (!isXMedia(media) && !isXPhoto(media))) return error('请输入 X 的图片或 MP4 视频链接。', 400);
+  const photo = platform === 'x' && !!media && isXPhoto(media);
+  const allowed = platform === 'instagram' ? isInstagramMedia : photo ? isXPhoto : isXMedia;
+  if (!media || !allowed(media)) return error('媒体链接无效。', 400);
   media.hash = '';
 
   try {
-    const photo = isXPhoto(media);
-    const file = await get(media, photo ? isXPhoto : isXMedia, request.signal);
+    const file = await get(media, allowed, request.signal);
     const type = file?.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     const extension = photo ? imageExtensions.get(type ?? '') : type === 'video/mp4' ? 'mp4' : undefined;
     if (file?.status !== 200 || !file.body || !type || !extension) {
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
     }
     return new Response(file.body, { headers: {
       'Content-Type': type,
-      'Content-Disposition': 'attachment; filename="x-' + (photo ? 'photo' : 'video') + '.' + extension + '"',
+      'Content-Disposition': 'attachment; filename="' + platform + '-' + (photo ? 'photo' : 'video') + '.' + extension + '"',
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     } });

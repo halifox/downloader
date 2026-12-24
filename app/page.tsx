@@ -18,7 +18,8 @@ export default function Home() {
     {
       name: 'Instagram',
       icon: CameraIcon,
-      description: t('计划支持帖子图片、视频和 Reels。', 'Planned support for post photos, videos, and Reels.'),
+      description: t('查询公开 Reel 或帖子中的视频，并保存为 MP4。', 'Find videos in a public Reel or post and save them as MP4.'),
+      href: '/instagram',
     },
     {
       name: 'TikTok',

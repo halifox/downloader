@@ -1,0 +1,15 @@
+export const instagramPostPath = /^\/(p|reel)\/([A-Za-z0-9_-]{1,64})\/?$/;
+
+export function instagramTarget(value: string) {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !['instagram.com', 'www.instagram.com'].includes(url.hostname)) return;
+    const match = instagramPostPath.exec(url.pathname);
+    if (match) return {kind: match[1], id: match[2]};
+  } catch { /* Invalid URL. */ }
+}
+
+export function isInstagramMedia(url: URL) {
+  return /^(?:[a-z0-9-]+\.)+(?:cdninstagram\.com|fbcdn\.net)$/.test(url.hostname);
+}
