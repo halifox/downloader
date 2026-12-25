@@ -40,4 +40,40 @@ export const downloaderInstructions: Record<DownloaderPage, Record<Language, {
       ],
     },
   },
+  tiktok: {
+    'zh-CN': {
+      title: '如何下载 TikTok 视频？',
+      steps: [
+        ['复制视频链接。', '从浏览器地址栏复制链接，或在 TikTok 中点击「分享」并复制链接。'],
+        ['粘贴链接并查询。', '将链接粘贴到输入框，点击「查询视频」。'],
+        ['保存视频。', '在查询结果中预览视频，或从「下载」菜单选择 MP4 保存。'],
+      ],
+    },
+    en: {
+      title: 'How do I download a TikTok video?',
+      steps: [
+        ['Copy the video link.', 'Copy the link from your browser’s address bar or the TikTok Share menu.'],
+        ['Paste the link.', 'Paste it into the input and select Find videos.'],
+        ['Save the video.', 'Preview the video in the result or open the Download menu and select MP4 to save it.'],
+      ],
+    },
+  },
+  facebook: {
+    'zh-CN': {
+      title: '如何下载 Facebook 视频？',
+      steps: [
+        ['复制公开视频链接。', '在 Facebook 打开视频或 Reel，从浏览器地址栏或「分享」菜单复制链接。'],
+        ['粘贴并查询。', '将链接粘贴到输入框，点击「查询视频」。'],
+        ['预览或保存。', '播放视频预览，或从「下载」菜单选择可用的 MP4 版本。'],
+      ],
+    },
+    en: {
+      title: 'How do I download a Facebook video?',
+      steps: [
+        ['Copy the public video link.', 'Open the video or Reel in Facebook and copy the link from the address bar or Share menu.'],
+        ['Paste the link.', 'Paste it into the input and select Find videos.'],
+        ['Preview or save.', 'Play the preview or select an available MP4 version from the Download menu.'],
+      ],
+    },
+  },
 };

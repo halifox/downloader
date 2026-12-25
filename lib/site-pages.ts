@@ -9,13 +9,13 @@ export const sitePages = {
     path: '/',
     'zh-CN': {
       heading: '哈狸下载站',
-      title: '哈狸下载站｜X（Twitter）和 Instagram 视频下载器',
-      description: '在浏览器中预览和保存 X（Twitter）帖子视频、图片和 GIF 动图，以及 Instagram Reels 和帖内视频。',
+      title: '哈狸下载站｜X（Twitter）、Instagram、TikTok 和 Facebook 视频下载器',
+      description: '在浏览器中预览和保存 X（Twitter）视频、图片和 GIF 动图，以及 Instagram、TikTok 和 Facebook 视频。',
     },
     en: {
       heading: 'HaliDownloader',
-      title: 'HaliDownloader | X (Twitter) and Instagram Video Downloader',
-      description: 'Preview and download X (Twitter) videos, photos and GIFs, plus Instagram Reels and post videos, in your browser.',
+      title: 'HaliDownloader | X (Twitter), Instagram, TikTok and Facebook Video Downloader',
+      description: 'Preview and save X (Twitter) videos, photos and GIFs, plus Instagram, TikTok and Facebook videos, in your browser.',
     },
   },
   twitter: {
@@ -42,6 +42,32 @@ export const sitePages = {
       heading: 'Instagram Video Downloader',
       title: 'Instagram Video Downloader | Save Reels and Posts as MP4',
       description: 'Use your Instagram session to look up Reels, video posts and carousels. Preview videos and save available MP4 versions.',
+    },
+  },
+  tiktok: {
+    path: '/tiktok',
+    'zh-CN': {
+      heading: 'TikTok 视频下载器',
+      title: 'TikTok 视频下载器｜预览和保存 MP4',
+      description: '粘贴 TikTok 视频链接或分享短链接，预览视频并保存 TikTok 提供的 MP4 版本。',
+    },
+    en: {
+      heading: 'TikTok Video Downloader',
+      title: 'TikTok Video Downloader | Preview and Save MP4',
+      description: 'Paste a TikTok video or short share link to preview and save the MP4 TikTok makes available for download.',
+    },
+  },
+  facebook: {
+    path: '/facebook',
+    'zh-CN': {
+      heading: 'Facebook 视频下载器',
+      title: 'Facebook 视频下载器｜预览和保存公开视频',
+      description: '粘贴 Facebook Watch、Reel 或分享链接，预览公开视频并保存可用的 MP4 版本。',
+    },
+    en: {
+      heading: 'Facebook Video Downloader',
+      title: 'Facebook Video Downloader | Preview and Save Public Videos',
+      description: 'Paste a Facebook Watch, Reel or share link to preview a public video and save an available MP4 version.',
     },
   },
 } as const;

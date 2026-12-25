@@ -2,7 +2,7 @@
 
 import type {ReactNode} from 'react';
 import Link from 'next/link';
-import {CameraIcon, HomeIcon} from 'lucide-react';
+import {CameraIcon, HomeIcon, PlayIcon, VideoIcon} from 'lucide-react';
 import {SiteHeader} from '@/components/site-header';
 import {Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider} from '@/components/ui/sidebar';
 import {brand, pagePath, sitePages, type Language, type SitePage} from '@/lib/site-pages';
@@ -37,6 +37,18 @@ export function DownloaderShell({page, language, children}: {
         <SidebarMenuButton className="h-auto min-h-8" isActive={page === 'instagram'} render={<Link href={pagePath('instagram', language)} aria-current={page === 'instagram' ? 'page' : undefined} />}>
           <CameraIcon aria-hidden="true" />
           <span className="whitespace-normal">{sitePages.instagram[language].heading}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton className="h-auto min-h-8" isActive={page === 'tiktok'} render={<Link href={pagePath('tiktok', language)} aria-current={page === 'tiktok' ? 'page' : undefined} />}>
+          <PlayIcon aria-hidden="true" />
+          <span className="whitespace-normal">{sitePages.tiktok[language].heading}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton className="h-auto min-h-8" isActive={page === 'facebook'} render={<Link href={pagePath('facebook', language)} aria-current={page === 'facebook' ? 'page' : undefined} />}>
+          <VideoIcon aria-hidden="true" />
+          <span className="whitespace-normal">{sitePages.facebook[language].heading}</span>
         </SidebarMenuButton>
       </SidebarMenuItem></SidebarMenu></SidebarGroup></SidebarContent>
     </Sidebar>

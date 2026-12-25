@@ -5,12 +5,13 @@ import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, 
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible';
 import {Checkbox} from '@/components/ui/checkbox';
-import {playbackUrl} from '@/lib/x-playback';
+import {mediaPreviewUrl} from '@/lib/media-preview';
+
 import type {Post} from '@/lib/timeline';
 import {LoaderCircleIcon} from 'lucide-react';
 
 export function PostListItem({platform = "x", post, checked, onCheckedChange, english, t, download, busy, preparing, expanded, onExpandedChange}: {
-  platform?: "x" | "instagram"; post: Post; checked: boolean; onCheckedChange: (checked: boolean) => void; english: boolean; t: Translate;
+  platform?: "x" | "instagram" | "tiktok" | "facebook"; post: Post; checked: boolean; onCheckedChange: (checked: boolean) => void; english: boolean; t: Translate;
   download: (url: string, name: string, source: string) => void; busy: boolean; preparing: boolean;
   expanded: boolean; onExpandedChange: (open: boolean) => void;
 }) {
@@ -75,7 +76,7 @@ export function PostListItem({platform = "x", post, checked, onCheckedChange, en
           {expanded && post.videos.length > 0 && <div className="mt-3 flex gap-3 overflow-x-auto">
             {post.videos.map((video, index) => <div key={index} className={post.videos.length === 1 ? 'w-full' : 'w-64 max-w-full shrink-0'}>
               <div className="relative aspect-video max-h-80 overflow-hidden rounded-lg bg-muted">
-                {video.url ? <video controls playsInline preload="none" src={platform === "x" ? playbackUrl(video.url) : video.url} poster={video.poster || undefined}
+                {video.url ? <video controls playsInline preload="none" src={mediaPreviewUrl(platform, video.url)} poster={video.poster || undefined}
                   aria-label={t('视频 ', 'Video ') + (index + 1)} className="absolute inset-0 size-full object-contain" />
                   : <p className="p-3 text-muted-foreground">{t('视频暂不可用', 'Video unavailable')}</p>}
               </div>

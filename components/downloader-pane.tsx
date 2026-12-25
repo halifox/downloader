@@ -23,7 +23,7 @@ export function DownloaderQuery({t, input, value, onChange, label, placeholder, 
   submitLabel, onSubmit, onPaste, onCookies}: {
   t: Translate; input: Ref<HTMLInputElement>; value: string; onChange: (value: string) => void;
   label: string; placeholder: string; loading: boolean; disabled?: boolean; submitLabel: string;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void; onPaste: () => void; onCookies: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void; onPaste: () => void; onCookies?: () => void;
 }) {
   return <Card className="mx-auto w-full max-w-5xl">
     <CardContent>
@@ -43,9 +43,9 @@ export function DownloaderQuery({t, input, value, onChange, label, placeholder, 
             <Button type="submit" className="w-28 shrink-0" disabled={disabled} aria-busy={loading}>
               {loading ? t('正在读取…', 'Loading…') : submitLabel}
             </Button>
-            <Button type="button" variant="outline" className="shrink-0" aria-haspopup="dialog" onClick={onCookies}>
+            {onCookies && <Button type="button" variant="outline" className="shrink-0" aria-haspopup="dialog" onClick={onCookies}>
               {t('Cookie 设置', 'Cookie settings')}
-            </Button>
+            </Button>}
           </div>
         </Field></FieldGroup>
       </form>

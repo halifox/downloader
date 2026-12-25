@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import {brand, pagePath, sitePages, type Language, type SitePage} from './site-pages';
+import {twitterReferrerPolicy} from './x-playback';
 
 function getSiteOrigin() {
   const value = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -25,6 +26,7 @@ export function pageMetadata(page: SitePage, language: Language): Metadata {
   return {
     title,
     description,
+    referrer: page === 'twitter' ? twitterReferrerPolicy : 'strict-origin-when-cross-origin',
     robots: {index: Boolean(siteOrigin), follow: Boolean(siteOrigin)},
     alternates: siteOrigin ? {
       canonical,

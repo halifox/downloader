@@ -1,4 +1,4 @@
-import {ArrowRightIcon, CameraIcon, FilmIcon, PlayIcon} from 'lucide-react';
+import {ArrowRightIcon, CameraIcon, FilmIcon, PlayIcon, VideoIcon} from 'lucide-react';
 import Link from 'next/link';
 import {DownloaderShell} from '@/components/downloader-shell';
 import {buttonVariants} from '@/components/ui/button';
@@ -24,7 +24,16 @@ export function DownloaderHome({language}: {language: Language}) {
     {
       name: 'TikTok',
       icon: PlayIcon,
-      description: t('计划支持通过分享链接下载短视频。', 'Planned support for downloading short videos from share links.'),
+      description: t('通过视频或分享链接查询并保存可下载的 MP4。', 'Look up a video or share link and save an available MP4.'),
+      href: pagePath('tiktok', language),
+      action: t('打开 TikTok 视频下载器', 'Open TikTok downloader'),
+    },
+    {
+      name: 'Facebook',
+      icon: VideoIcon,
+      description: t('查询公开的 Facebook 视频或 Reel，预览并保存可用的 MP4。', 'Look up a public Facebook video or Reel, preview it and save an available MP4.'),
+      href: pagePath('facebook', language),
+      action: t('打开 Facebook 视频下载器', 'Open Facebook downloader'),
     },
   ];
 
@@ -33,7 +42,7 @@ export function DownloaderHome({language}: {language: Language}) {
       <div className="@container mx-auto w-full max-w-6xl px-4 py-6 lg:px-6">
         <section className="rounded-3xl bg-zinc-950 bg-[radial-gradient(ellipse_at_top_right,#155e75,transparent_70%)] px-7 py-12 text-white sm:px-12 sm:py-16">
           <h2 className="text-3xl font-semibold tracking-tight @min-[40rem]:text-5xl">
-            {t('X 和 Instagram 媒体下载', 'Download media from X and Instagram')}
+            {t('X、Instagram、TikTok 和 Facebook 媒体下载', 'Download media from X, Instagram, TikTok and Facebook')}
           </h2>
           <p className="mt-4 max-w-xl leading-7 text-zinc-300">
             {sitePages.home[language].description}
@@ -42,26 +51,21 @@ export function DownloaderHome({language}: {language: Language}) {
 
         <section aria-labelledby="platforms-heading" className="mt-8">
           <h2 id="platforms-heading" className="mb-4 text-lg font-semibold">{t('选择平台', 'Choose a platform')}</h2>
-          <div className="grid gap-4 @min-[45rem]:grid-cols-3">
+          <div className="grid gap-4 @min-[36rem]:grid-cols-2 @min-[58rem]:grid-cols-4">
             {platforms.map(({name, icon: Icon, description, href, action}) => (
               <article key={name} className="flex flex-col rounded-2xl border border-border bg-card p-5 text-card-foreground">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <span className="grid size-10 place-items-center rounded-xl bg-muted">
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                    {href ? t('已支持', 'Available') : t('计划接入', 'Planned')}
-                  </span>
                 </div>
                 <h3 className="font-semibold">{name}</h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-                {href && (
-                  <div className="mt-auto pt-5">
-                    <Link href={href} className={buttonVariants({size: 'sm'})}>
-                      {action} <ArrowRightIcon aria-hidden="true" />
-                    </Link>
-                  </div>
-                )}
+                <div className="mt-auto pt-5">
+                  <Link href={href} className={buttonVariants({size: 'sm'})}>
+                    {action} <ArrowRightIcon aria-hidden="true" />
+                  </Link>
+                </div>
               </article>
             ))}
           </div>

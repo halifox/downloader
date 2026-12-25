@@ -4,7 +4,7 @@
 
 # 哈狸下载站
 
-面向 X（Twitter）、Instagram、TikTok 等主流网站的媒体下载工具，可在浏览器中预览和保存图片、视频等媒体文件。
+面向 X（Twitter）、Instagram、TikTok 和 Facebook 的媒体下载工具，可在浏览器中预览和保存图片、视频等媒体文件。
 
 [![Built with vinext](https://img.shields.io/badge/built%20with-vinext-646CFF)](#从源码运行与构建)
 [![Cloudflare Workers](https://img.shields.io/badge/runtime-Cloudflare%20Workers-F38020)](#从源码运行与构建)
@@ -25,7 +25,8 @@
 | --- | --- |
 | X（Twitter） | 已支持公开帖子和用户时间线查询，以及图片、视频和 GIF 动图下载 |
 | Instagram | 填写 Instagram `sessionid` 后查询 Reel 或视频帖子，支持轮播视频下载 |
-| TikTok | 计划支持 |
+| TikTok | 使用公开视频链接或分享短链接查询、预览和保存可下载的 MP4 |
+| Facebook | 使用公开的 Watch、Reel、视频页或分享短链接查询、预览和保存可用的 MP4 |
 
 ## 功能概览
 
@@ -50,6 +51,18 @@
 - 单帖和用户时间线优先使用访客会话。X 要求登录或访客令牌接口不可用时，会尝试使用有效的 X 会话。当前支持公开帖子，暂不支持私密账号和直播下载。
 - 用户时间线使用 X 网页端的分页游标，能加载的历史范围取决于 X 返回的结果。
 - X 网页接口可能变更或限流。遇到限流时请稍后重试。
+
+### TikTok
+
+1. 打开 /tiktok 或 /zh/tiktok，粘贴公开视频链接或 TikTok 分享短链接。
+2. 点击 **查询视频** 并预览结果。TikTok 为该视频提供 MP4 下载地址时，可从 **下载** 菜单保存。
+
+查询无需登录。短链接解析和媒体传输需要部署环境能访问 TikTok 及其媒体服务。
+
+### Facebook
+
+1. 打开 `/facebook` 或 `/zh/facebook`，粘贴公开视频、Reel 或分享短链接，点击 **查询视频**。
+2. 在结果里预览视频，或打开 **下载** 菜单，保存 Facebook 提供的 MP4 版本。查询无需登录，可用清晰度取决于视频页面。
 
 ## 从源码运行与构建
 
@@ -81,9 +94,9 @@ pnpm run start
 
 ### 公开部署与搜索收录
 
-公开部署时，在构建或部署命令的环境中设置 `NEXT_PUBLIC_SITE_URL` 为站点的正式 HTTPS 根地址，例如 `https://downloader.example.com`。修改该值后需要重新构建。配置后，首页和两个下载器会输出 canonical、语言版本、分享卡片和结构化数据，`/robots.txt` 会声明 `/sitemap.xml`。私有实例可保留默认的 `noindex`。
+公开部署时，在构建或部署命令的环境中设置 `NEXT_PUBLIC_SITE_URL` 为站点的正式 HTTPS 根地址，例如 `https://downloader.example.com`。修改该值后需要重新构建。配置后，首页和下载器页面会输出 canonical、语言版本、分享卡片和结构化数据，`/robots.txt` 会声明 `/sitemap.xml`。私有实例可保留默认的 `noindex`。
 
-英文是默认语言，使用 `/`、`/twitter`、`/instagram`。简体中文使用 `/zh`、`/zh/twitter`、`/zh/instagram`。上线后可在 Google Search Console 提交正式域名下的 `/sitemap.xml`。
+英文是默认语言，使用 `/`、`/twitter`、`/instagram`、`/tiktok`、`/facebook`。简体中文使用 `/zh`、`/zh/twitter`、`/zh/instagram`、`/zh/tiktok`、`/zh/facebook`。上线后可在 Google Search Console 提交正式域名下的 `/sitemap.xml`。
 
 ### X（Twitter）服务端配置
 
