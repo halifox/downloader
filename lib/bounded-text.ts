@@ -1,3 +1,5 @@
+export class BodySizeLimitError extends Error {}
+
 export async function boundedText(response: Response | Request, limit: number) {
   const reader = response.body?.getReader();
   if (!reader) return '';
@@ -9,7 +11,7 @@ export async function boundedText(response: Response | Request, limit: number) {
       const chunk = await reader.read();
       if (chunk.done) return value + decoder.decode();
       size += chunk.value.byteLength;
-      if (size > limit) throw new Error('size limit');
+      if (size > limit) throw new BodySizeLimitError('Body exceeds byte limit');
       value += decoder.decode(chunk.value, {stream: true});
     }
   } finally {

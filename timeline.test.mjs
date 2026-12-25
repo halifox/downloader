@@ -64,5 +64,6 @@ assert.deepEqual(merged.videos, [{url: 'https://video.twimg.com/better.mp4', pos
 assert.equal(parsePost({rest_id: '2002', legacy: {entities: {media: [legacyMedia]}}}).videos[0].url, 'https://video.twimg.com/better.mp4');
 assert.deepEqual(parsePost({...modern, media_entities2: [{...modernMedia, videoInfo: {variants: [modernMedia.videoInfo.variants[0]]}}]}).videos, [{url: '', poster, variants: []}]);
 
-assert.throws(()=>parseTimeline({},'','example'));
+assert.equal(parseTimeline({}, '', 'example'), null);
+assert.deepEqual(parseTimeline({data: {user: {result: {timeline: {instructions: []}}}}}, '', 'example'), {posts: [], next: ''});
 console.log('Timeline fixture passed');

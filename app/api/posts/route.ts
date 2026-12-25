@@ -1,21 +1,28 @@
-import {readTimeline} from '../../../lib/timeline';
+import {BodySizeLimitError, boundedText} from '../../../lib/bounded-text.ts';
+import {readTimeline} from '../../../lib/timeline.ts';
+import {xPostErrorMessage, type XPostErrorCode} from '../../../lib/x-post-errors.ts';
 
 const bearer = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 function reply(body: object, status = 200) {
   return Response.json(body, {status, headers: {'Cache-Control':'private, no-store'}});
 }
 
+function fail(code: XPostErrorCode, status: number) {
+  return reply({code, error: xPostErrorMessage(code, 'zh-CN')}, status);
+}
+
 export async function POST(req: Request) {
-  if (req.headers.get('origin') !== new URL(req.url).origin || !req.headers.get('content-type')?.startsWith('application/json')) return reply({error:'仅接受本站页面的请求。'}, 403);
+  if (req.headers.get('origin') !== new URL(req.url).origin || req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('request_rejected', 403);
   let input;
-  try { const raw = await req.text(); if (raw.length > 10000) return reply({error:'请求过长。'},413); input = JSON.parse(raw); } catch { return reply({error:'请求格式不正确。'},400); }
+  try { input = JSON.parse(await boundedText(req, 10_000)); }
+  catch (error) { return error instanceof BodySizeLimitError ? fail('request_too_large', 413) : fail('invalid_json', 400); }
   const username = typeof input?.username === 'string' ? input.username.trim().replace(/^@/,'') : '';
   const postId = input?.postId;
   const single = typeof postId === 'string' && /^\d{1,20}$/.test(postId);
   const cursor = input?.cursor ?? '';
   const validToken = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9%._~-]{8,512}$/.test(value);
   const guest = input?.authToken === undefined && input?.csrf === undefined;
-  if ((!single && (postId !== undefined || !/^[A-Za-z0-9_]{1,15}$/.test(username))) || typeof cursor !== 'string' || cursor.length > 4096 || (!guest && (!validToken(input?.authToken) || !validToken(input?.csrf)))) return reply({error:'请检查帖子链接、用户名和两项会话值。'},400);
+  if ((!single && (postId !== undefined || !/^[A-Za-z0-9_]{1,15}$/.test(username))) || typeof cursor !== 'string' || cursor.length > 4096 || (!guest && (!validToken(input?.authToken) || !validToken(input?.csrf)))) return fail('invalid_input', 400);
   const names = ['xclientsfeaturesappviewerisloggedin','xclientsfeaturestranslationgroktranslatedpostenabled','replydownvoteenabled','postctafetchenabled','xclientsfeaturestweetcomponentsgrokanalyzepost','xclientsfeaturestranslationnoteautotranslationenabled','liveeventpostcontextenabled','sportspostcontextenabled'];
   const vars = {screenName:username, cursor, count:100, sortByMostLiked:false, ...Object.fromEntries(names.map((n,i) => ['__relay_internal__pv__'+n+'relayprovider',i<2 && !(guest && i === 0)]))};
   const id = single
@@ -30,15 +37,18 @@ export async function POST(req: Request) {
     url.searchParams.set('features', JSON.stringify(Object.fromEntries([ ...enabled.split(' ').map(key => [key, true]), ...disabled.split(' ').map(key => [key, false]) ])));
   }
   try {
-    const signal = AbortSignal.timeout(15000);
+    const signal = AbortSignal.any([req.signal, AbortSignal.timeout(15_000)]);
     const headers = new Headers({accept:'application/json', authorization:'Bearer '+bearer});
     if (guest) {
       const activation = await fetch('https://api.x.com/1.1/guest/activate.json', {method:'POST', redirect:'manual', cache:'no-store', signal, headers});
-      if (activation.status === 429) return reply({error:'X 暂时限制了请求频率，请稍后再试。'},429);
-      if (activation.status === 404) return reply({code:'guest_unavailable', error:'X 访客查询暂时不可用，请使用自己的 X Cookie 继续。'},503);
-      if (!activation.ok) return reply({error:'暂时无法获取 X 访客令牌，请稍后重试。'},502);
+      if (!activation.ok) {
+        await activation.body?.cancel();
+        if (activation.status === 429) return fail('rate_limited', 429);
+        if (activation.status === 404) return fail('guest_unavailable', 503);
+        return fail('guest_activation_failed', 502);
+      }
       const {guest_token: token} = await activation.json() as {guest_token?: unknown};
-      if (typeof token !== 'string' || !/^\d+$/.test(token)) return reply({error:'X 未返回有效的访客令牌。'},502);
+      if (typeof token !== 'string' || !/^\d+$/.test(token)) return fail('guest_token_invalid', 502);
       headers.set('x-guest-token', token);
     } else {
       headers.set('cookie', 'auth_token='+input.authToken+'; ct0='+input.csrf);
@@ -47,32 +57,35 @@ export async function POST(req: Request) {
       headers.set('x-twitter-active-user', 'yes');
     }
     const res = await fetch(url, {redirect:'manual', cache:'no-store', signal, headers});
-    if (res.status === 429) return reply({error:'X 暂时限制了请求频率，请稍后再试。'},429);
-    if (!guest && [401,403].includes(res.status)) return reply({code:'session_rejected', error:'X 拒绝了会话或请求。请检查会话是否还有效；也可能是网页接口不再接受此请求。'},res.status);
-    if (guest && res.status === 404) return reply({error:single ? '找不到可读取的公开帖子，或 X 单帖接口已变更。' : '找不到可读取的公开账号，或 X 时间线接口已变更。'},404);
-    if (guest && [401,403].includes(res.status) && !res.headers.get('content-type')?.includes('json')) return reply({error:'X 拒绝了访客查询，请稍后重试。'},502);
-    if (!res.ok && !(guest && [401,403].includes(res.status))) return reply({error:'X 帖子查询暂时不可用。'},502);
+    const rejected = res.status === 401 || res.status === 403;
+    const guestErrorJson = guest && rejected && res.headers.get('content-type')?.includes('json');
+    if (!res.ok && !guestErrorJson) {
+      await res.body?.cancel();
+      if (res.status === 429) return fail('rate_limited', 429);
+      if (rejected) return guest ? fail('guest_rejected', 502) : fail('session_rejected', res.status);
+      if (res.status === 404) return fail(single ? 'post_unavailable' : 'account_unavailable', 404);
+      return fail('query_unavailable', 502);
+    }
     const data = await res.json() as {data?: Record<string, any>; errors?: {code?: number; message?: string}[]};
     const requiresLogin = guest && data.errors?.some(error => error.code === 220 || /not authorized to (?:see|view)|(?:login|log in|sign in) (?:is )?required/i.test(error.message ?? ''));
     if (single) {
       const result = data.data?.tweetResult?.result ?? data.data?.tweet_result?.result;
       const author = (result?.tweet ?? result)?.core?.user_results?.result;
-      if (result?.reason === 'Protected' || author?.privacy?.protected === true || author?.legacy?.protected === true) return reply({error:'此版本仅展示公开账号。'},403);
+      if (result?.reason === 'Protected' || author?.privacy?.protected === true || author?.legacy?.protected === true) return fail('public_only', 403);
       if (guest && (result?.reason === 'NsfwLoggedOut' || result?.reason === 'NsfwViewerHasNoStatedAge' || requiresLogin)) {
-        return reply({code:'login_required', error:'X 要求登录后才能查看此帖子。'},401);
+        return fail('login_required', 401);
       }
-      if (!res.ok) return reply({error:'X 拒绝了访客查询，请稍后重试。'},502);
+      if (!res.ok) return fail('guest_rejected', 502);
       return reply(data);
     }
     const {user, instructions} = readTimeline(data);
-    if (user?.privacy?.protected === true || user?.legacy?.protected === true) return reply({error:'此版本仅展示公开账号。'},403);
-    if (requiresLogin) return reply({code:'login_required', error:'X 要求登录后才能查看此账号的帖子。'},401);
-    if (!res.ok) return reply({error:'X 拒绝了访客查询，请稍后重试。'},502);
-    if (user?.__typename === 'UserUnavailable') return reply({code:'timeline_unavailable', error:'此 X 账号的时间线目前不可用。'},404);
+    if (user?.privacy?.protected === true || user?.legacy?.protected === true) return fail('public_only', 403);
+    if (requiresLogin) return fail('login_required', 401);
+    if (!res.ok) return fail('guest_rejected', 502);
+    if (user?.__typename === 'UserUnavailable') return fail('timeline_unavailable', 404);
     if (!instructions) {
-      if (guest) return reply({code:'guest_unavailable', error:'X 未向访客返回此账号的时间线，请使用自己的 X Cookie 继续。'},503);
-      return reply({code:'timeline_unavailable', error:'X 未返回可读取的用户时间线。'},502);
+      return guest ? fail('guest_unavailable', 503) : fail('timeline_unavailable', 502);
     }
     return reply(data);
-  } catch { return reply({error:'无法读取 X 的帖子数据，可能是请求超时或接口已变更。'},502); }
+  } catch { return fail('upstream_error', 502); }
 }

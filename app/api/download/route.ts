@@ -56,7 +56,6 @@ export async function POST(request: Request) {
 
 export function GET(request: Request) {
   const form = new URL(request.url).searchParams;
-  if (form.get('platform') === 'x' && form.get('preview') !== '1') return error('不支持该平台。', 400);
   if (form.toString().length > 8192) return error('请求过长。', 400);
   return download(request, form);
 }
@@ -100,9 +99,11 @@ async function download(request: Request, form: URLSearchParams) {
       const status = preview && file && [401, 403, 404, 410, 429, 451].includes(file.status) ? file.status : 422;
       return error('没有找到可用的媒体文件。', status);
     }
-    const requestedName = platform === 'x' ? null : form.get('name');
-    const filename = requestedName && /^[A-Za-z0-9_-]{1,100}\.mp4$/.test(requestedName)
-      ? requestedName : platform + '-' + (photo ? 'photo' : 'video') + '.' + extension;
+    const requestedName = form.get('name');
+    const validName = photo ? /^[A-Za-z0-9_-]{1,100}$/ : /^[A-Za-z0-9_-]{1,100}\.mp4$/;
+    const filename = requestedName && validName.test(requestedName)
+      ? (photo ? requestedName + '.' + extension : requestedName)
+      : platform + '-' + (photo ? 'photo' : 'video') + '.' + extension;
     const length = file.headers.get('content-length');
     const acceptRanges = preview ? file.headers.get('accept-ranges') : null;
     return new Response(head ? null : file.body, { status: file.status, headers: {

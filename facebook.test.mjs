@@ -156,12 +156,37 @@ test('preserves media download entry points for X and Instagram', async ({mock})
   const upstream = mock.method(globalThis, 'fetch', async () => new Response('test', {headers: {'Content-Type': 'video/mp4'}}));
   const x = 'https://video.twimg.com/tweet_video/test.mp4';
   const ig = 'https://scontent.example.cdninstagram.com/test.mp4';
-  assert.equal((await download(mediaRequest(x, false, undefined, 'x'))).status, 400);
-  assert.equal((await postDownload(new Request('https://local.test/api/download', {
+  const legacy = await postDownload(new Request('https://local.test/api/download', {
     method: 'POST', headers: {Origin: 'https://local.test'}, body: new URLSearchParams({platform: 'x', url: x}),
-  }))).status, 200);
+  }));
+  assert.equal(legacy.status, 200);
+  assert.equal(legacy.headers.get('Content-Disposition'), 'attachment; filename="x-video.mp4"');
   assert.equal((await download(mediaRequest(ig, false, undefined, 'instagram'))).headers.get('Content-Disposition')?.startsWith('attachment'), true);
   assert.equal(upstream.mock.callCount(), 2);
+});
+
+test('streams named X video and photo attachments before the upstream body closes', async ({mock}) => {
+  for (const [url, name, type, filename] of [
+    ['https://video.twimg.com/tweet_video/test.mp4', 'x-123-1-2.mp4', 'video/mp4', 'x-123-1-2.mp4'],
+    ['https://pbs.twimg.com/media/test?name=orig', 'x-123-photo-1', 'image/webp', 'x-123-photo-1.webp'],
+    ['https://pbs.twimg.com/media/test?name=orig', 'photo with spaces', 'image/jpeg', 'x-photo.jpg'],
+  ]) {
+    let stream;
+    const body = new ReadableStream({start(controller) { stream = controller; }});
+    const upstream = mock.method(globalThis, 'fetch', async () => new Response(body, {headers: {'Content-Type': type}}));
+    const request = new Request('https://local.test/api/download?' + new URLSearchParams({platform: 'x', url, name}));
+    const file = await download(request);
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get('Content-Disposition'), 'attachment; filename="' + filename + '"');
+    assert.equal(file.body, body);
+    const reader = file.body.getReader();
+    const first = new Uint8Array([1, 2]);
+    stream.enqueue(first);
+    assert.deepEqual(await reader.read(), {value: first, done: false});
+    stream.close();
+    assert.equal((await reader.read()).done, true);
+    upstream.mock.restore();
+  }
 });
 
 test('sets the platform referrer and forwards byte ranges for all video previews', async ({mock}) => {

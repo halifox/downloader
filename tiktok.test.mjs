@@ -123,3 +123,61 @@ test('falls back from a rejected download address and reports failure if every a
   assert.equal((await (await lookup(getLookup())).json()).downloadable, false);
   assert.equal((await media(getMedia(false))).status, 403);
 });
+
+test('reuses a short-lived TikTok lookup for playback, seeking and download', async context => {
+  const {mock} = context;
+  const entries = new Map();
+  Object.defineProperty(globalThis, 'caches', {configurable: true, value: {async open() {
+    return {
+      async match(key) { return entries.get(key)?.clone(); },
+      async put(key, value) { entries.set(key, value); },
+    };
+  }}});
+  context.after(() => { delete globalThis.caches; });
+  let now = Date.now();
+  mock.method(Date, 'now', () => now);
+  let pageRequests = 0;
+  let guests = 0;
+  mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.href === post) {
+      pageRequests += 1;
+      guests += 1;
+      return page({playAddr: play}, ['ttwid=visitor' + guests + '; Domain=.tiktok.com; Path=/']);
+    }
+    if (url.href === post.replace('nasa', 'other')) return page({});
+    assert.equal(url.href, play);
+    const headers = new Headers(options.headers);
+    assert.equal(headers.get('Referer'), post);
+    const guest = headers.get('Cookie');
+    if (guest !== 'ttwid=visitor' + guests) return new Response(null, {status: 403});
+    const range = headers.get('Range');
+    if (range) {
+      const start = range === 'bytes=2-3' ? 2 : 0;
+      return new Response(options.method === 'HEAD' ? null : 'ab', {status: 206, headers: {
+        'Content-Type': 'video/mp4', 'Content-Range': 'bytes ' + start + '-' + (start + 1) + '/4',
+      }});
+    }
+    return new Response('abcd', {headers: {'Content-Type': 'video/mp4'}});
+  });
+  const data = await (await lookup(getLookup())).json();
+  assert.equal(data.downloadable, true);
+  assert.match(data.mediaToken, /^[0-9a-f-]{36}$/);
+  assert.doesNotMatch(JSON.stringify(data), /ttwid|visitor|v16-webapp/);
+  const request = (preview, range, url = post) => new Request(base + '/api/tiktok/media?' + new URLSearchParams({
+    post: url, token: data.mediaToken, preview: preview ? '1' : '0',
+  }), {headers: range ? {Range: range} : {}});
+  assert.equal(await (await media(request(true, 'bytes=0-1'))).text(), 'ab');
+  assert.equal((await media(request(true, 'bytes=2-3'))).headers.get('Content-Range'), 'bytes 2-3/4');
+  assert.equal(await (await media(request(false))).text(), 'abcd');
+  assert.equal(pageRequests, 1);
+  assert.equal((await media(request(false, undefined, post.replace('nasa', 'other')))).status, 422);
+
+  now += 121_000;
+  assert.equal((await media(request(true, 'bytes=0-1'))).status, 206);
+  assert.equal(pageRequests, 2);
+  guests += 1; // The upstream no longer accepts the cached guest session.
+  assert.equal(await (await media(request(false))).text(), 'abcd');
+  assert.equal(pageRequests, 3);
+  assert.equal(await (await media(request(false))).text(), 'abcd');
+  assert.equal(pageRequests, 3);
+});

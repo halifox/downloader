@@ -1,10 +1,11 @@
 import {tiktokTarget} from '../../../../lib/tiktok-target.ts';
 import {fetchTikTokMedia, loadTikTok} from '../../../../lib/tiktok-upstream.ts';
+import {storeTikTokMedia} from '../../../../lib/tiktok-media-cache.ts';
 
 const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'};
 
 export async function GET(request: Request) {
-  const params = new URL(request.url).searchParams;
+  const {origin, searchParams: params} = new URL(request.url);
   const value = params.get('url') ?? '';
   const initial = value.length <= 2048 ? tiktokTarget(value) : undefined;
   if (!initial) return new Response(null, {status: 400, headers});
@@ -20,7 +21,13 @@ export async function GET(request: Request) {
 
     const download = await fetchTikTokMedia(result.media.download, target.url, jar, {method: 'GET', range: 'bytes=0-1', signal});
     await download.response?.body?.cancel();
-    return Response.json({kind: 'post', post: result.post, downloadable: Boolean(download.response)}, {headers: pageHeaders});
+    const token = crypto.randomUUID();
+    const saved = await storeTikTokMedia(origin, target.url, token, {
+      source: target.url.href, cookies: [...jar], preview: result.media.preview.slice(0, 8),
+      download: (download.address ? [download.address, ...result.media.download.filter(address => address !== download.address)]
+        : result.media.download).slice(0, 8),
+    });
+    return Response.json({kind: 'post', post: result.post, downloadable: Boolean(download.response), ...(saved && {mediaToken: token})}, {headers: pageHeaders});
   } catch {
     return new Response(null, {status: 502, headers});
   }

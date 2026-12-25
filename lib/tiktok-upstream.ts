@@ -7,7 +7,7 @@ const redirects = new Set([301, 302, 303, 307, 308]);
 const guestNames = new Set(['ttwid', 'tt_webid', 'tt_webid_v2', 'tt_chain_token', 'msToken', 'odin_tt', 'tt_csrf_token',
   'tt-target-idc', 'store-idc', 'store-country-code', 'store-country-code-src', 'tt_csrf_token_v2']);
 
-type GuestCookie = {name: string; value: string; domain: string; hostOnly: boolean; path: string; expires: number};
+export type GuestCookie = {name: string; value: string; domain: string; hostOnly: boolean; path: string; expires: number};
 type Target = NonNullable<ReturnType<typeof tiktokTarget>>;
 
 function receiveCookies(jar: Map<string, GuestCookie>, headers: Headers, source: URL) {
@@ -32,7 +32,7 @@ function receiveCookies(jar: Map<string, GuestCookie>, headers: Headers, source:
     const now = Date.now();
     const explicitExpiry = Date.parse(attrs.get('expires') ?? '');
     const expires = maxAge && /^-?\d+$/.test(maxAge) ? now + Number(maxAge) * 1000
-      : Number.isFinite(explicitExpiry) ? explicitExpiry : Infinity;
+      : Number.isFinite(explicitExpiry) ? explicitExpiry : Number.MAX_SAFE_INTEGER;
     const key = name + ':' + domain + ':' + path;
     if (!value || expires <= now) jar.delete(key);
     else if (jar.has(key) || jar.size < 24) jar.set(key, {name, value, domain, hostOnly, path, expires});
@@ -108,7 +108,7 @@ export async function fetchTikTokMedia(addresses: string[], source: URL, jar: Ma
       const range = response.headers.get('content-range');
       const mp4 = type === 'video/mp4' || type === 'application/mp4';
       if (mp4 && (options.method === 'HEAD' || response.body)
-        && (response.status === 200 || (response.status === 206 && options.range && range))) return {status: response.status, response};
+        && (response.status === 200 || (response.status === 206 && options.range && range))) return {status: response.status, response, address};
       await response.body?.cancel();
       if (response.status === 416 && options.range && range) return {status: 416, range};
       if ([401, 403, 404, 410, 429, 451].includes(response.status)) status = response.status;

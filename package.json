@@ -42,6 +42,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "test": "node --test",
+    "typecheck": "tsc --noEmit --incremental false",
     "build": "vite build",
     "start": "vite preview",
     "deploy": "vinext-cloudflare deploy"

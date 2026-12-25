@@ -14,6 +14,7 @@ import {DownloaderShell} from '@/components/downloader-shell';
 import {EyeIcon, EyeOffIcon, LoaderCircleIcon} from 'lucide-react';
 import {parsePost, parseTimeline, type Post} from '@/lib/timeline';
 import {parseTarget, type Target} from '@/lib/x-target';
+import {xPostErrorMessage} from '@/lib/x-post-errors';
 import type {Language} from '@/lib/site-pages';
 
 type Session = {authToken: string; csrf: string};
@@ -92,28 +93,33 @@ export function TwitterDownloader({language}: {language: Language}) {
           method: 'POST', headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({...login, ...(query.kind === 'post' ? {postId: query.id} : {username: query.username}), cursor}),
         });
-        const data = await response.json() as {code?: string; error?: string; data?: Record<string, any>};
+        const data = await response.json().catch(() => null) as {code?: string; data?: Record<string, any>} | null;
         return {response, data};
       };
       let {response, data} = await request(credentials);
-      if ((data.code === 'login_required' || data.code === 'guest_unavailable') && !credentials && session.authToken && session.csrf) {
+      if ((data?.code === 'login_required' || data?.code === 'guest_unavailable') && !credentials && session.authToken && session.csrf) {
         credentials = session;
         ({response, data} = await request(credentials));
       }
-      if (data.code === 'login_required' || data.code === 'guest_unavailable' || data.code === 'session_rejected') {
+      const code = data?.code;
+      if (code === 'login_required' || code === 'guest_unavailable' || code === 'session_rejected') {
         pendingLogin.current = {query, cursor};
         openCookies();
       }
-      if (data.code === 'timeline_unavailable') throw new Error(t('X 未返回可读取的用户时间线，请稍后重试。', 'X did not return a readable timeline. Try again later.'));
-      if (!response.ok) throw new Error(data.error || t("读取失败。", "Could not load results."));
+      if (!response.ok || !data) {
+        toast.error(xPostErrorMessage(code ?? (response.status === 429 ? 'rate_limited' : undefined), language));
+        return;
+      }
       const result = query.kind === 'post'
         ? (() => {
           const post = parsePost(data.data?.tweetResult?.result ?? data.data?.tweet_result?.result);
-          if (!post || post.id !== query.id) throw new Error(t('找不到可读取的公开帖子。', 'Could not find a readable public post.'));
-          return {posts: [post], next: ''};
+          return post?.id === query.id ? {posts: [post], next: ''} : null;
         })()
         : parseTimeline(data, cursor, query.username);
-      if (!result) throw new Error(t('X 未返回可读取的用户时间线，请稍后重试。', 'X did not return a readable timeline. Try again later.'));
+      if (!result) {
+        toast.error(xPostErrorMessage(query.kind === 'post' ? 'post_unavailable' : 'timeline_unavailable', language));
+        return;
+      }
       if (!cursor) {
         active.current = query;
         seen.current.clear();
@@ -126,8 +132,8 @@ export function TwitterDownloader({language}: {language: Language}) {
       const nextCursor = result.next;
       setNext(seen.current.has(nextCursor) ? '' : nextCursor);
       setDone(true);
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : t("读取失败。", "Could not load results."));
+    } catch {
+      toast.error(xPostErrorMessage('upstream_error', language));
     } finally {
       setLoading(false);
     }
@@ -154,27 +160,28 @@ export function TwitterDownloader({language}: {language: Language}) {
   async function downloadFiles(files: {url: string; name: string}[], source: string) {
     if (downloading.current || !files.length) return;
     downloading.current = true;
-    let completed = 0;
-    for (const [index, {url, name}] of files.entries()) {
-      setProgress({source, current: index + 1, total: files.length});
-      try {
-        const response = await fetch('/api/download', {method: 'POST', body: new URLSearchParams({platform: 'x', url})});
-        if (!response.ok) continue;
-        const objectUrl = URL.createObjectURL(await response.blob());
+    let failed = false;
+    try {
+      for (const [index, {url, name}] of files.entries()) {
+        setProgress({source, current: index + 1, total: files.length});
         const link = document.createElement('a');
-        link.href = objectUrl;
-        const extension = response.headers.get('content-disposition')?.match(/\.(jpg|png|webp|gif|avif)"$/i)?.[1];
-        link.download = extension ? name + '.' + extension : name;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
-        completed += 1;
-      } catch { /* Keep processing the remaining files. */ }
+        link.href = '/api/download?' + new URLSearchParams({platform: 'x', url, name});
+        link.download = '';
+        try {
+          document.body.appendChild(link);
+          link.click();
+        } catch {
+          failed = true;
+        } finally {
+          link.remove();
+        }
+        if (index + 1 < files.length) await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    } finally {
+      downloading.current = false;
+      setProgress(undefined);
     }
-    if (completed < files.length) toast.error(t('下载失败，请重试。', 'Download failed. Try again.'));
-    downloading.current = false;
-    setProgress(undefined);
+    if (failed) toast.error(t('下载失败，请重试。', 'Download failed. Try again.'));
   }
 
   function downloadPosts(items: Post[]) {

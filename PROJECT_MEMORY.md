@@ -37,4 +37,5 @@
 
 - 下载器实现约束（适用于 Instagram 及后续平台）：yt-dlp 仅供阅读源码、参考媒体提取逻辑。禁止将 yt-dlp 引入为依赖、调用其 CLI 或 Python API，或通过独立服务间接运行它。提取逻辑由本项目自行实现，采用纯前端方案，或由前端配合仅负责薄转发的后端。
 - Windows / PowerShell，使用 pnpm、TypeScript、vinext 风格 App Router、Cloudflare Workers。沿用现有项目和改动，服务端偏好薄转发，媒体保存偏好流式传输。Cookie 允许切换可见性并在当前站点本地持久化。
+- 所有平台的单文件和批量下载都由浏览器原生下载管理器接收 Worker 流式返回的附件，文件名与扩展名由附件响应指定。站内的批量计数表示已提交到浏览器的文件，传输进度由浏览器显示。
 - Git 远端为 `halifox/downloader`，许可证为 GPL-3.0。按用户偏好使用规范的英文提交说明。README 的结构可参考 `C:/dev/comics`。

@@ -18,6 +18,7 @@ export function TikTokDownloader({language}: {language: Language}) {
   const t = (chinese: string, translation: string) => english ? translation : chinese;
   const [value, setValue] = useState('');
   const [post, setPost] = useState<Post>();
+  const [mediaToken, setMediaToken] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [selected, setSelected] = useState(false);
@@ -50,7 +51,7 @@ export function TikTokDownloader({language}: {language: Language}) {
       }
       const resolved = tiktokTarget(response.headers.get('X-TikTok-Video-URL') ?? '');
       if (!response.ok || resolved?.kind !== 'video') throw new Error('TikTok lookup failed');
-      const result = await response.json() as {kind: 'post'; post: Post; downloadable: boolean} | {kind: 'unavailable' | 'no-video' | 'no-data'};
+      const result = await response.json() as {kind: 'post'; post: Post; downloadable: boolean; mediaToken?: string} | {kind: 'unavailable' | 'no-video' | 'no-data'};
       if (result.kind !== 'post') {
         if (result.kind === 'no-data') throw new Error('Missing TikTok post data');
         toast.error(result.kind === 'unavailable' ? unavailable : missingVideo);
@@ -60,6 +61,7 @@ export function TikTokDownloader({language}: {language: Language}) {
       const url = resolved.url.href;
       const variants = result.downloadable ? [{url, bitrate: 0, quality: 'MP4'}] : [];
       setPost({...result.post, videos: [{...video, url, variants}]});
+      setMediaToken(result.mediaToken);
       setExpanded(true);
       setSelected(false);
       setUseOfficialPlayer(false);
@@ -86,7 +88,7 @@ export function TikTokDownloader({language}: {language: Language}) {
     if (!post || querying.current) return;
     const name = 'tiktok-' + post.id + '.mp4';
     const link = document.createElement('a');
-    link.href = '/api/tiktok/media?' + new URLSearchParams({post: url});
+    link.href = '/api/tiktok/media?' + new URLSearchParams({post: url, ...(mediaToken && {token: mediaToken})});
     link.download = name;
     document.body.appendChild(link);
     link.click();
@@ -126,7 +128,7 @@ export function TikTokDownloader({language}: {language: Language}) {
               {useOfficialPlayer
                 ? <iframe src={'https://www.tiktok.com/player/v1/' + post.id} title={t('TikTok 官方播放器', 'TikTok player')}
                     allow="fullscreen" loading="lazy" className="mx-auto h-[30rem] w-full max-w-sm rounded-lg bg-muted" />
-                : <video controls playsInline preload="none" src={mediaPreviewUrl('tiktok', video.url)} poster={video.poster || undefined}
+                : <video controls playsInline preload="none" src={mediaPreviewUrl('tiktok', video.url, mediaToken)} poster={video.poster || undefined}
                     onError={() => setUseOfficialPlayer(true)} aria-label={t('TikTok 视频', 'TikTok video')}
                     className="aspect-video max-h-80 w-full rounded-lg bg-muted" />}
               {!downloadable && <p className="text-sm text-muted-foreground">{missingVideo}</p>}
