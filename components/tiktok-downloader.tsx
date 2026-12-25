@@ -10,7 +10,7 @@ import {PostListItem} from '@/components/post-list-item';
 import {Card, CardContent, CardHeader, CardTitle} from '@/components/ui/card';
 import type {Language} from '@/lib/site-pages';
 import type {Post} from '@/lib/timeline';
-import {parseTikTokPage} from '@/lib/tiktok-post';
+import {mediaPreviewUrl} from '@/lib/media-preview';
 import {tiktokTarget} from '@/lib/tiktok-target';
 
 export function TikTokDownloader({language}: {language: Language}) {
@@ -21,10 +21,11 @@ export function TikTokDownloader({language}: {language: Language}) {
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [selected, setSelected] = useState(false);
+  const [useOfficialPlayer, setUseOfficialPlayer] = useState(false);
   const querying = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const unavailable = t('这条 TikTok 视频暂时无法访问。', 'This TikTok video is unavailable.');
-  const missingVideo = t('TikTok 没有为这条帖子提供可下载的 MP4。', 'TikTok did not provide a downloadable MP4 for this post.');
+  const missingVideo = t('这条帖子当前没有可下载的 MP4。', 'This post currently has no downloadable MP4.');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +39,7 @@ export function TikTokDownloader({language}: {language: Language}) {
     querying.current = true;
     setLoading(true);
     try {
-      const response = await fetch('/api/tiktok/post?' + new URLSearchParams({url: target.url.href}));
+      const response = await fetch('/api/tiktok/post?' + new URLSearchParams({url: target.url.href, format: 'json'}));
       if (response.status === 429) {
         toast.error(t('TikTok 暂时限流，请稍后重试。', 'TikTok is rate-limiting requests. Try again later.'));
         return;
@@ -49,15 +50,19 @@ export function TikTokDownloader({language}: {language: Language}) {
       }
       const resolved = tiktokTarget(response.headers.get('X-TikTok-Video-URL') ?? '');
       if (!response.ok || resolved?.kind !== 'video') throw new Error('TikTok lookup failed');
-      const result = parseTikTokPage(await response.text(), resolved.id, resolved.author);
+      const result = await response.json() as {kind: 'post'; post: Post; downloadable: boolean} | {kind: 'unavailable' | 'no-video' | 'no-data'};
       if (result.kind !== 'post') {
         if (result.kind === 'no-data') throw new Error('Missing TikTok post data');
         toast.error(result.kind === 'unavailable' ? unavailable : missingVideo);
         return;
       }
-      setPost(result.post);
+      const video = result.post.videos[0];
+      const url = resolved.url.href;
+      const variants = result.downloadable ? [{url, bitrate: 0, quality: 'MP4'}] : [];
+      setPost({...result.post, videos: [{...video, url, variants}]});
       setExpanded(true);
       setSelected(false);
+      setUseOfficialPlayer(false);
     } catch {
       toast.error(t('暂时无法读取 TikTok 视频，请稍后重试。', 'Could not load the TikTok video. Try again later.'));
     } finally {
@@ -81,12 +86,14 @@ export function TikTokDownloader({language}: {language: Language}) {
     if (!post || querying.current) return;
     const name = 'tiktok-' + post.id + '.mp4';
     const link = document.createElement('a');
-    link.href = '/api/download?' + new URLSearchParams({platform: 'tiktok', url, name});
+    link.href = '/api/tiktok/media?' + new URLSearchParams({post: url});
     link.download = name;
     document.body.appendChild(link);
     link.click();
     link.remove();
   }
+
+  const downloadable = Boolean(post?.videos[0].variants.length);
 
   const guide = <aside className="flex min-w-0 flex-col gap-4">
     <DownloadSteps page="tiktok" language={language} />
@@ -109,12 +116,24 @@ export function TikTokDownloader({language}: {language: Language}) {
         label={t('TikTok 链接', 'TikTok link')} placeholder={t('粘贴 TikTok 视频或分享链接', 'Paste a TikTok video or share link')}
         submitLabel={t('查询视频', 'Find videos')} onSubmit={submit} onPaste={paste} />
       {post && <Card>
-        <PostResultsHeader t={t} available={1} selected={Number(selected)} postCount={1} expanded={Number(expanded)} busy={loading}
+        <PostResultsHeader t={t} available={Number(downloadable)} selected={Number(selected && downloadable)} postCount={1} expanded={Number(expanded)} busy={loading}
           onSelectAll={setSelected} onExpandAll={() => setExpanded(true)} onCollapseAll={() => setExpanded(false)}
           onDownload={() => download(post.videos[0].url)} />
         <CardContent><ul>
           <PostListItem platform="tiktok" post={post} checked={selected} onCheckedChange={setSelected} english={english} t={t}
-            busy={loading} preparing={false} expanded={expanded} onExpandedChange={setExpanded} download={download} />
+            busy={loading} preparing={false} expanded={expanded} onExpandedChange={setExpanded} download={download}
+            renderVideo={video => <div className="mt-3 space-y-2">
+              {useOfficialPlayer
+                ? <iframe src={'https://www.tiktok.com/player/v1/' + post.id} title={t('TikTok 官方播放器', 'TikTok player')}
+                    allow="fullscreen" loading="lazy" className="mx-auto h-[30rem] w-full max-w-sm rounded-lg bg-muted" />
+                : <video controls playsInline preload="none" src={mediaPreviewUrl('tiktok', video.url)} poster={video.poster || undefined}
+                    onError={() => setUseOfficialPlayer(true)} aria-label={t('TikTok 视频', 'TikTok video')}
+                    className="aspect-video max-h-80 w-full rounded-lg bg-muted" />}
+              {!downloadable && <p className="text-sm text-muted-foreground">{missingVideo}</p>}
+              {useOfficialPlayer && <a href={video.url} target="_blank" rel="noreferrer" className="text-sm underline">
+                {t('在 TikTok 打开原视频', 'Open the video on TikTok')}
+              </a>}
+            </div>} />
         </ul></CardContent>
       </Card>}
     </DownloaderLayout>

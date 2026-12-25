@@ -186,7 +186,8 @@ test('sets the platform referrer and forwards byte ranges for all video previews
   });
   const headers = {Range: 'bytes=1-2', Referer: 'https://local.test/', Origin: 'https://local.test', Cookie: 'test=fixture', Authorization: 'Bearer fixture'};
   for (const [platform, [url]] of samples) {
-    const requestUrl = new URL(mediaPreviewUrl(platform, url), 'https://local.test');
+    const requestUrl = platform === 'tiktok' ? mediaRequest(url, true, headers, platform).url
+      : new URL(mediaPreviewUrl(platform, url), 'https://local.test');
     const response = await download(new Request(requestUrl, {headers}));
     assert.equal(response.status, 206, platform);
     assert.equal(response.headers.get('Content-Disposition'), 'inline');

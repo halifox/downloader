@@ -1,4 +1,4 @@
-const videoPath = /^\/@([A-Za-z0-9_.-]{1,64})\/video\/([0-9]{1,25})\/?$/;
+const videoPath = /^\/@([A-Za-z0-9_.-]{0,64})\/video\/([0-9]{1,25})\/?$/;
 const sharePath = /^\/[A-Za-z0-9_]{1,32}\/?$/;
 const tiktokOrigin = 'https://www.tiktok.com';
 const cdnHost = /^(?:[a-z0-9-]+\.)+tiktokcdn(?:-us|-eu)?\.com$/;
@@ -10,7 +10,10 @@ export function tiktokTarget(value: string, base?: URL) {
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return;
     if (url.hostname === 'tiktok.com' || url.hostname === 'www.tiktok.com' || url.hostname === 'm.tiktok.com') {
       const match = videoPath.exec(url.pathname);
-      if (match) return {kind: 'video' as const, author: match[1], id: match[2], url: new URL(url.pathname, tiktokOrigin)};
+      if (match) {
+        const [, author, id] = match;
+        return {kind: 'video' as const, author, id, url: new URL('/@' + (author || 'i') + '/video/' + id, tiktokOrigin)};
+      }
       if (!url.pathname.startsWith('/t/') || !sharePath.test(url.pathname.slice(2))) return;
     } else if (!['vm.tiktok.com', 'vt.tiktok.com'].includes(url.hostname) || !sharePath.test(url.pathname)) {
       return;

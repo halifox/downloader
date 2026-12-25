@@ -1,42 +1,28 @@
 import {tiktokTarget} from '../../../../lib/tiktok-target.ts';
-import {boundedText} from '../../../../lib/bounded-text.ts';
+import {fetchTikTokMedia, loadTikTok} from '../../../../lib/tiktok-upstream.ts';
 
 const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'};
-const fail = (status: number) => new Response(null, {status, headers});
 
 export async function GET(request: Request) {
-  const value = new URL(request.url).searchParams.get('url') ?? '';
-  const initialTarget = value.length <= 2048 ? tiktokTarget(value) : undefined;
-  if (!initialTarget) return fail(400);
-  let target: NonNullable<ReturnType<typeof tiktokTarget>> = initialTarget;
+  const params = new URL(request.url).searchParams;
+  const value = params.get('url') ?? '';
+  const initial = value.length <= 2048 ? tiktokTarget(value) : undefined;
+  if (!initial) return new Response(null, {status: 400, headers});
 
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]);
-    for (let redirects = 0; redirects <= 4; redirects++) {
-      const page = await fetch(target.url, {
-        redirect: 'manual', cache: 'no-store', signal, headers: {
-          Accept: 'text/html',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36',
-        },
-      });
-      if ([301, 302, 303, 307, 308].includes(page.status)) {
-        const location = page.headers.get('location');
-        await page.body?.cancel();
-        const next = location ? tiktokTarget(location, target.url) : undefined;
-        if (!next) return fail(404);
-        if (target.kind === 'video' && (next.kind !== 'video' || next.id !== target.id)) return fail(404);
-        target = next;
-        continue;
-      }
-      if (!page.ok || target.kind !== 'video' || !page.body || !page.headers.get('content-type')?.startsWith('text/html')) {
-        await page.body?.cancel();
-        if ([401, 403, 404, 410, 429, 451].includes(page.status)) return fail(page.status);
-        return fail(target.kind === 'share' && page.ok ? 404 : 502);
-      }
+    const lookup = await loadTikTok(initial, signal);
+    if (!lookup.target) return new Response(null, {status: lookup.status, headers});
+    const {target, html, jar, result} = lookup;
+    const pageHeaders = {...headers, 'X-TikTok-Video-URL': target.url.href};
+    if (params.get('format') !== 'json') return new Response(html, {headers: {...pageHeaders, 'Content-Type': 'text/plain; charset=utf-8'}});
+    if (result.kind !== 'post') return Response.json(result, {headers: pageHeaders});
 
-      const html = await boundedText(page, 4 * 1024 * 1024);
-      return new Response(html, {headers: {...headers, 'Content-Type': 'text/plain; charset=utf-8', 'X-TikTok-Video-URL': target.url.href}});
-    }
-    return fail(502);
-  } catch { return fail(502); }
+    // Try the creator's download address with the visitor cookies from this lookup.
+    const download = await fetchTikTokMedia(result.media.download, target.url, jar, {method: 'GET', range: 'bytes=0-1', signal});
+    await download.response?.body?.cancel();
+    return Response.json({kind: 'post', post: result.post, downloadable: Boolean(download.response)}, {headers: pageHeaders});
+  } catch {
+    return new Response(null, {status: 502, headers});
+  }
 }
