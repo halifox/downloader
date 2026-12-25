@@ -18,7 +18,6 @@ export async function GET(request: Request) {
     if (params.get('format') !== 'json') return new Response(html, {headers: {...pageHeaders, 'Content-Type': 'text/plain; charset=utf-8'}});
     if (result.kind !== 'post') return Response.json(result, {headers: pageHeaders});
 
-    // Try the creator's download address with the visitor cookies from this lookup.
     const download = await fetchTikTokMedia(result.media.download, target.url, jar, {method: 'GET', range: 'bytes=0-1', signal});
     await download.response?.body?.cancel();
     return Response.json({kind: 'post', post: result.post, downloadable: Boolean(download.response)}, {headers: pageHeaders});

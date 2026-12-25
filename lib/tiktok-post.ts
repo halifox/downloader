@@ -7,7 +7,7 @@ const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function videoAddresses(video: Json) {
   const addresses = (values: unknown[]) => [...new Set(values.map(value => tiktokMediaUrl(value, true)).filter(Boolean))];
-  const download = addresses([video.downloadAddr, record(video.download).url]);
+  const download = [video.downloadAddr, record(video.download).url];
   const playAddr = Array.isArray(video.playAddr) ? video.playAddr.map(value => record(value).src) : [video.playAddr];
   const bitrates = Array.isArray(video.bitrateInfo) ? video.bitrateInfo.map(record) : [];
   const alternatives = bitrates.flatMap(format => {
@@ -15,7 +15,7 @@ function videoAddresses(video: Json) {
     return Array.isArray(address.UrlList) ? address.UrlList : [];
   });
   const preview = addresses([...playAddr, ...download, ...alternatives]);
-  return {download, preview};
+  return {download: addresses([...download, ...preview]), preview};
 }
 
 export function parseTikTokPage(html: string, id: string, author: string):

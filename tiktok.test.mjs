@@ -82,16 +82,44 @@ test('tries allowed playback mirrors and keeps TikTok cookies off other domains'
   assert.equal(headerOnly.body, null);
 });
 
-test('keeps playback-only videos available for preview and reports downloads rejected by TikTok', async ({mock}) => {
-  const upstream = mock.method(globalThis, 'fetch', async url => {
+test('offers an MP4 attachment from the playback address when there is no download address', async ({mock}) => {
+  mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.href === post) return page({playAddr: play});
-    assert.fail('Should not fetch a playback-only URL for a download');
+    assert.equal(url.href, play);
+    const range = new Headers(options.headers).get('Range');
+    if (range) {
+      assert.equal(range, 'bytes=0-1');
+      return new Response('ab', {status: 206, headers: {'Content-Type': 'video/mp4', 'Content-Range': 'bytes 0-1/4'}});
+    }
+    return new Response('abcd', {headers: {'Content-Type': 'video/mp4', 'Content-Length': '4'}});
   });
   const result = await (await lookup(getLookup())).json();
   assert.equal(result.kind, 'post');
-  assert.equal(result.downloadable, false);
+  assert.equal(result.downloadable, true);
+  const attachment = await media(getMedia(false));
+  assert.equal(attachment.status, 200);
+  assert.equal(attachment.headers.get('Content-Disposition'), 'attachment; filename="tiktok-' + id + '.mp4"');
+  assert.equal(attachment.headers.get('Content-Length'), '4');
+  assert.equal(await attachment.text(), 'abcd');
+});
+
+test('falls back from a rejected download address and reports failure if every address is rejected', async ({mock}) => {
+  const seen = [];
+  const upstream = mock.method(globalThis, 'fetch', async url => {
+    seen.push(url.href);
+    if (url.href === post) return page({downloadAddr: download, playAddr: play});
+    if (url.href === download) return new Response(null, {status: 403});
+    assert.equal(url.href, play);
+    return new Response('abcd', {headers: {'Content-Type': 'video/mp4'}});
+  });
+  const response = await media(getMedia(false));
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'abcd');
+  assert.deepEqual(seen, [post, download, play]);
+  upstream.mock.mockImplementation(async url => url.href === post ? page({}) : assert.fail('No media to fetch'));
+  assert.equal((await (await lookup(getLookup())).json()).downloadable, false);
   assert.equal((await media(getMedia(false))).status, 422);
-  upstream.mock.mockImplementation(async url => url.href === post ? page({downloadAddr: download}) : new Response(null, {status: 403}));
+  upstream.mock.mockImplementation(async url => url.href === post ? page({downloadAddr: download, playAddr: play}) : new Response(null, {status: 403}));
   assert.equal((await (await lookup(getLookup())).json()).downloadable, false);
   assert.equal((await media(getMedia(false))).status, 403);
 });

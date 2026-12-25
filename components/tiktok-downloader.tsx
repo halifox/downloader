@@ -104,7 +104,7 @@ export function TikTokDownloader({language}: {language: Language}) {
           <p className="text-muted-foreground">{t('支持公开视频的 /@用户名/video/ 链接，以及 TikTok 分享菜单复制的短链接。', 'Use a public /@username/video/ link or a short link copied from the TikTok Share menu.')}</p>
         </FaqItem>
         <FaqItem title={t('需要登录 TikTok 吗？', 'Do I need to sign in to TikTok?')}>
-          <p className="text-muted-foreground">{t('可以直接查询公开视频。下载取决于 TikTok 是否为该视频提供 MP4 下载地址。', 'You can look up public videos directly. Downloads are available when TikTok provides an MP4 download URL.')}</p>
+          <p className="text-muted-foreground">{t('可以直接查询公开视频。TikTok 返回可读取的 MP4 时，可以保存到本地。', 'You can look up public videos directly and save them when TikTok serves an accessible MP4.')}</p>
         </FaqItem>
       </CardContent>
     </Card>
